@@ -185,6 +185,17 @@ async function mp3Blob(chunks){
  return new Blob(out,{type:"audio/mpeg"});
 }
 let episodeUrls=[];
+// finished parts are kept on the device so an interrupted episode resumes without spending quota again
+function partStore(mode,run){
+ return new Promise(resolve=>{
+  try{
+   const open=indexedDB.open("saeed-parts",1);
+   open.onupgradeneeded=()=>open.result.createObjectStore("parts");
+   open.onerror=()=>resolve(null);
+   open.onsuccess=()=>{const tx=open.result.transaction("parts",mode),request=run(tx.objectStore("parts"));tx.oncomplete=()=>{open.result.close();resolve(request.result)};tx.onerror=tx.onabort=()=>resolve(null)};
+  }catch(e){resolve(null)}
+ });
+}
 function clearEpisode(){
  episodeUrls.forEach(u=>URL.revokeObjectURL(u));episodeUrls=[];
  ["epaudio","epwav","epmp3"].forEach(id=>$(id).style.display="none");$("epaudio").removeAttribute("src");
@@ -198,11 +209,15 @@ $("episode").addEventListener("click",async()=>{
  const style="natural podcast conversation in Arabic, "+({"سعودية":"Saudi","كويتية":"Kuwaiti","إماراتية":"Emirati","يمنية قريبة من الخليج":"Yemeni","فصحى":"Modern Standard Arabic"}[$("dialect").value]||"Gulf")+" accent"+pace;
  let model="gemini-3.8-flash-tts",audio=[];
  clearEpisode();["episode","smart","make"].forEach(id=>$(id).disabled=true);
+ let lock=null;
  try{
+  try{lock=await navigator.wakeLock.request("screen")}catch(e){}
   for(let i=0;i<batches.length;i++){
-   say("جارٍ إنتاج الصوت: الجزء "+(i+1)+" من "+batches.length+". أبقِ الصفحة مفتوحة.");
+   const id=JSON.stringify([two,style,$("g1").value,two?$("g2").value:"",batches[i]]),saved=await partStore("readonly",s=>s.get(id));
+   if(saved){audio.push(...saved);continue}
+   say("جارٍ إنتاج الصوت: الجزء "+(i+1)+" من "+batches.length+". الأجزاء الجاهزة تُحفظ؛ لو انقطع، اضغط الزر مرة ثانية ليكمل.");
    for(let attempt=0;;attempt++){
-    try{audio.push(...await speak(model,key,batches[i],two,style));break}
+    try{const made=await speak(model,key,batches[i],two,style);audio.push(...made);await partStore("readwrite",s=>s.put(made,id));break}
     catch(error){
      if(attempt>=3||![404,429,500,503].includes(error.status))throw error;
      if(model==="gemini-3.8-flash-tts"&&i===0)model="gemini-3.8-flash-lite-tts";
@@ -217,7 +232,7 @@ $("episode").addEventListener("click",async()=>{
   catch(error){say("الحلقة جاهزة بصيغة WAV، وتعذر تجهيز MP3.")}
  }catch(error){
   say(error.status===429?"انتهت الحصة المجانية للصوت مؤقتًا. حاول لاحقًا.":"تعذر إنتاج الصوت: "+error.message);
- }finally{["episode","smart","make"].forEach(id=>$(id).disabled=false)}
+ }finally{if(lock)lock.release().catch(()=>{});["episode","smart","make"].forEach(id=>$(id).disabled=false)}
 });
 ["smart","make"].forEach(id=>$(id).addEventListener("click",()=>clearEpisode()));
 $("transcribe").addEventListener("click",async()=>{
