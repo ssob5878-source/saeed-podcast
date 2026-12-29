@@ -1,0 +1,20 @@
+{
+  "name": "SAEED PODCAST",
+  "short_name": "SAEED POD",
+  "description": "استوديو البودكاست العربي بواجهة ملكية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#080709",
+  "theme_color": "#080709",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
