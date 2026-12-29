@@ -2,7 +2,8 @@ from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pathlib import Path
-import tempfile, os, uuid
+import tempfile, os, uuid, sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Audar-TTS-V1"))
 import soundfile as sf
 from audar_tts import load_model, load_codec, synthesize
 
