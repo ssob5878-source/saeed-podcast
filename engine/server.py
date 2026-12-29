@@ -2,25 +2,25 @@ from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pathlib import Path
-import tempfile, os, uuid, sys
+import tempfile, os, uuid, sys, torch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Audar-TTS-V1"))
 import soundfile as sf
 from audar_tts import load_model, load_codec, synthesize
 
 app = FastAPI(title="SAEED PODCAST Local Arabic Voice Engine")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["https://ssob5878-source.github.io", "http://localhost:5500", "http://127.0.0.1:5500"],
-    allow_methods=["GET", "POST"],
-    allow_headers=["*"],
-)
 
-DEVICE = os.getenv("AUDAR_DEVICE", "cuda:0")
+
+DEVICE = os.getenv("AUDAR_DEVICE", "cuda:0" if torch.cuda.is_available() else "cpu")
+DTYPE = torch.bfloat16 if DEVICE.startswith("cuda") else torch.float32
 print(f"Loading Audar-TTS-V1-Flash on {DEVICE}. First launch downloads model weights...")
-model, tokenizer = load_model("audarai/Audar-TTS-V1-Flash", device=DEVICE)
+model, tokenizer = load_model("audarai/Audar-TTS-V1-Flash", device=DEVICE, dtype=DTYPE)
 codec = load_codec(device=DEVICE)
 OUT = Path("generated_audio")
 OUT.mkdir(exist_ok=True)
+
+@app.get("/")
+def home():
+    return FileResponse(Path(__file__).resolve().parents[1] / "index.html", media_type="text/html")
 
 @app.get("/health")
 def health():
