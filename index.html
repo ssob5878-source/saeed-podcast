@@ -10,10 +10,10 @@ function fillVoices(){
  const synth=window.speechSynthesis;
  ["v1","v2"].forEach(id=>{
   const select=$(id); select.innerHTML="";
-  if(!synth){select.add(new Option("الصوت غير مدعوم",""));return}
+  if(!synth){select.add(new Option("الصوت غير مدعوم","-2"));return}
+  select.add(new Option("الصوت الافتراضي للجهاز","-1"));
   const voices=synth.getVoices();
   voices.forEach((voice,index)=>select.add(new Option(voice.name+" ("+voice.lang+")",String(index))));
-  if(!voices.length)select.add(new Option("أصوات الجهاز غير جاهزة بعد",""));
  });
 }
 function showError(message){status("تعذر تنفيذ العملية: "+message)}
@@ -64,19 +64,42 @@ $("make").addEventListener("click",()=>{
 $("play").addEventListener("click",()=>{
  if(!draft){status("أنشئ المسودة أولًا.");return}
  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){status("تشغيل الصوت غير مدعوم في هذا المتصفح.");return}
- window.speechSynthesis.cancel();const parts=draft.split("\n\n");let index=0;
- function speakNext(){
-  if(index>=parts.length)return;
-  const line=parts[index++],second=line.startsWith("المذيع الثاني:");
-  const utterance=new SpeechSynthesisUtterance(line.replace(/^المذيع (الأول|الثاني):\s*/,""));
-  const voices=window.speechSynthesis.getVoices();const chosen=$(second?"v2":"v1").value;
-  if(chosen!==""&&voices[Number(chosen)])utterance.voice=voices[Number(chosen)];
-  utterance.lang=(utterance.voice&&utterance.voice.lang)||"ar-SA";
-  utterance.rate=Number($("rate").value)||1;utterance.onend=speakNext;
-  utterance.onerror=event=>status("تعذر تشغيل الصوت: "+event.error);
-  window.speechSynthesis.speak(utterance);
+ const synth=window.speechSynthesis;synth.cancel();fillVoices();
+ const lines=draft.split("\\n\\n");let lineIndex=0,chunkIndex=0,chunks=[];
+ function splitLine(line){
+  const clean=line.replace(/^المذيع (الأول|الثاني):\\s*/,"").trim();
+  const sentences=clean.match(/[^.!؟?]+[.!؟?]?/g)||[clean];
+  const result=[];let current="";
+  for(const sentence of sentences){
+   const s=sentence.trim();if(!s)continue;
+   if((current+" "+s).trim().length>130&&current){result.push(current);current=s}
+   else current=(current+" "+s).trim();
+  }
+  if(current)result.push(current);
+  return result;
  }
- speakNext();status("جارٍ تشغيل الحلقة...");
+ function next(){
+  if(!chunks.length||chunkIndex>=chunks.length){
+   if(lineIndex>=lines.length){status("انتهى تشغيل الحلقة.");return}
+   const line=lines[lineIndex++];const second=line.startsWith("المذيع الثاني:");
+   chunks=splitLine(line);chunkIndex=0;window.__saeedSecond=second;
+   if(!chunks.length){next();return}
+  }
+  const utterance=new SpeechSynthesisUtterance(chunks[chunkIndex++]);
+  const voices=synth.getVoices();const select=$(window.__saeedSecond?"v2":"v1");
+  const chosen=Number(select.value);
+  if(chosen>=0&&voices[chosen])utterance.voice=voices[chosen];
+  utterance.lang=(utterance.voice&&utterance.voice.lang)||"ar-SA";
+  utterance.rate=Number($("rate").value)||1;
+  utterance.onend=()=>setTimeout(next,100);
+  utterance.onerror=event=>{
+   if(event.error==="canceled"||event.error==="interrupted")return;
+   status("تعذر تشغيل الصوت ("+event.error+"). تحقق من تثبيت صوت عربي في إعدادات Android للنطق.");
+  };
+  synth.speak(utterance);
+ }
+ status("جارٍ تشغيل الحلقة على دفعات قصيرة لتفادي تعطل النطق...");
+ next();
 });
 $("pause").addEventListener("click",()=>{if(window.speechSynthesis)window.speechSynthesis.pause()});
 $("stop").addEventListener("click",()=>{if(window.speechSynthesis)window.speechSynthesis.cancel();status("تم إيقاف التشغيل.")});
