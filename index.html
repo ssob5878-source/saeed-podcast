@@ -43,24 +43,38 @@ $("read").addEventListener("click",async()=>{
 function cleanPodcastSource(raw){
  return raw
   .replace(/<[^>]*>/g," ")
-  .replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g," ")
-  .replace(/\\[([^\\]]+)\\]\\([^)]*\\)/g,"$1")
-  .replace(/\\*\\*(.*?)\\*\\*/g,"$1")
-  .replace(/[*_~`]/g,"")
-  .replace(/^\\s{0,3}#{1,6}\\s*/gm,"")
-  .replace(/^\\s*[-_=]{3,}\\s*$/gm,"")
-  .replace(/\\[(?:\\d+|م\\s*\\d+)\\]/g,"")
-  .replace(/\\s+/g," ")
-  .replace(/\\b(?:https?:\\/\\/|www\\.)\\S+/g,"")
+  .replace(/!\[[^\]]*\]\([^)]*\)/g," ")
+  .replace(/\[([^\]]+)\]\([^)]*\)/g,"$1")
+  .replace(/\*\*(.*?)\*\*/g,"$1")
+  .replace(/[*_~\`]/g,"")
+  .replace(/^\s{0,3}#{1,6}\s*/gm,"")
+  .replace(/^\s*[-_=]{3,}\s*$/gm,"")
+  .replace(/\[(?:\d+|م\s*\d+)\]/g,"")
+  .replace(/\b(?:https?:\/\/|www\.)\S+/g,"")
+  .replace(/\s+/g," ")
   .trim();
+}
+function selectKeySentences(source,limit){
+ const stop=new Set("في من على إلى عن أن إن أو ثم مع هذا هذه ذلك التي الذي كما كان تكون يتم حيث بين بعد قبل عند قد ما لا لم لن هو هي هم نحن أنا أنت إذا كل بعض أكثر أقل جدًا جدا".split(" "));
+ const sentences=source.split(/(?<=[.!؟?])\s+/).map(s=>s.trim()).filter(s=>s.length>45);
+ if(sentences.length<=limit)return sentences;
+ const words=source.toLowerCase().match(/[\u0600-\u06ff]{3,}/g)||[];
+ const freq=new Map();
+ words.forEach(w=>{if(!stop.has(w))freq.set(w,(freq.get(w)||0)+1)});
+ const ranked=sentences.map((sentence,index)=>{
+  const tokens=sentence.toLowerCase().match(/[\u0600-\u06ff]{3,}/g)||[];
+  const score=tokens.reduce((sum,w)=>sum+(stop.has(w)?0:(freq.get(w)||0)),0)/Math.sqrt(Math.max(tokens.length,1));
+  return {sentence,index,score};
+ }).sort((x,y)=>y.score-x.score).slice(0,limit).sort((x,y)=>x.index-y.index);
+ return ranked.map(x=>x.sentence);
 }
 $("make").addEventListener("click",()=>{
  const original=$("src").value.trim();
  if(!original){status("الصق النص أو ارفع ملفًا أولًا.");$("src").focus();return}
  const source=cleanPodcastSource(original);
- const sentences=source.split(/(?<=[.!؟?])\\s+/).map(s=>s.trim()).filter(s=>s.length>35);
  const count=Number($("length").value)||9;
- const selected=(sentences.length?sentences:[source]).slice(0,count);
+ const selected=selectKeySentences(source,count);
+ if(!selected.length){status("لم أجد جملًا كافية في المحتوى. أضف نصًا أطول أو ملفًا أوضح.");return}
  const title=$("title").value.trim()||"ملخص المحاضرة";
  const dialect=$("dialect").value;
  const lines=[];
@@ -71,19 +85,19 @@ $("make").addEventListener("click",()=>{
   lines.push("وبكذا نصل إلى نهاية حلقتنا. شكرًا لحسن استماعكم.");
  }else{
   lines.push("المذيع الأول: "+intro);
-  lines.push("المذيع الثاني: حيّاكم الله. بنمشي معكم على أبرز الأفكار بالترتيب.");
+  lines.push("المذيع الثاني: حيّاكم الله. بنستعرض معكم أهم ما ورد في المحتوى.");
   selected.forEach((part,index)=>{
-   lines.push("المذيع الأول: "+part);
-   if(index%3===2) lines.push("المذيع الثاني: خلونا نربط هذه الأفكار ببعض وننتقل للنقطة التالية.");
+   lines.push((index%2===0?"المذيع الأول: ":"المذيع الثاني: ")+part);
+   if(index===Math.floor(selected.length/2)-1)lines.push("المذيع الآخر: إلى هنا اتضحت الفكرة الأولى، وننتقل الآن إلى بقية النقاط.");
   });
-  lines.push("المذيع الثاني: كذا نكون استعرضنا أبرز ما ورد في المحتوى.");
+  lines.push("المذيع الثاني: هذا كان استعراضًا لأبرز النقاط الواردة في المادة.");
   lines.push("المذيع الأول: شكرًا لاستماعكم، ونلتقي في حلقة جديدة.");
  }
  draft=lines.join("\n\n");
  $("out").textContent=draft;
  $("play").disabled=false;
  $("txt").disabled=false;
- status("تم إعداد مسودة حوارية من المحتوى وتنظيف تنسيقاته. اللهجة المختارة: "+dialect+"؛ اختيارها يضبط الإعداد فقط حاليًا ولا يضمن تحويل النطق إلى تلك اللهجة.");
+ status("تم إعداد مسودة أولية باختيار الجمل الأكثر تكرارًا في موضوع المحتوى وترتيبها. هذه معالجة محلية وليست تلخيصًا توليديًا يفهم السياق بالكامل. اللهجة المختارة: "+dialect+"؛ لا تغيّر النطق بعد.");
 });
 $("play").addEventListener("click",()=>{
  if(!draft){status("أنشئ المسودة أولًا.");return}
