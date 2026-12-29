@@ -1,0 +1,55 @@
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from pathlib import Path
+import tempfile, os, uuid
+import soundfile as sf
+from audar_tts import load_model, load_codec, synthesize
+
+app = FastAPI(title="SAEED PODCAST Local Arabic Voice Engine")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://ssob5878-source.github.io", "http://localhost:5500", "http://127.0.0.1:5500"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+)
+
+print("Loading Audar-TTS-V1-Flash. First launch downloads model weights...")
+model, tokenizer = load_model("audarai/Audar-TTS-V1-Flash")
+codec = load_codec()
+OUT = Path("generated_audio")
+OUT.mkdir(exist_ok=True)
+
+@app.get("/health")
+def health():
+    return {"ok": True, "engine": "Audar-TTS-V1-Flash", "language": "Arabic + English"}
+
+@app.post("/synthesize")
+async def make_audio(
+    text: str = Form(...),
+    reference_text: str = Form(...),
+    reference_audio: UploadFile = File(...),
+):
+    if not text.strip():
+        raise HTTPException(400, "النص فارغ")
+    if not reference_text.strip():
+        raise HTTPException(400, "اكتب نصًا مطابقًا لما قيل في عينة الصوت")
+    suffix = Path(reference_audio.filename or "voice.wav").suffix or ".wav"
+    ref_path = Path(tempfile.gettempdir()) / f"saeed_ref_{uuid.uuid4().hex}{suffix}"
+    out_path = OUT / f"saeed_podcast_{uuid.uuid4().hex}.wav"
+    try:
+        ref_path.write_bytes(await reference_audio.read())
+        wav = synthesize(
+            model, tokenizer, codec, text.strip(),
+            ref_wav=str(ref_path),
+            ref_text=reference_text.strip()
+        )
+        sf.write(str(out_path), wav, 24000)
+        return FileResponse(out_path, media_type="audio/wav", filename=out_path.name)
+    except Exception as exc:
+        raise HTTPException(500, f"فشل توليد الصوت: {exc}")
+    finally:
+        try:
+            ref_path.unlink(missing_ok=True)
+        except Exception:
+            pass
