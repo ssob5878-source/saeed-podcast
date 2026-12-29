@@ -44,7 +44,7 @@ echo The first launch downloads model weights and can take time.
 echo Keep this window open while using voice cloning.
 echo Health check: http://127.0.0.1:7860/health
 echo.
-python -m uvicorn engine.server:app --host 0.0.0.0 --port 7860
+python -m uvicorn engine.server:app --host 127.0.0.1 --port 7860
 echo.
 echo The voice engine has stopped. Check any error shown above.
 pause

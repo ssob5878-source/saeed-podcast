@@ -19,6 +19,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Check JavaScript and Python syntax
+        run: |
+          python3 -c 'import re;print(re.search(r"<script>(.*?)</script>",open("index.html",encoding="utf-8").read(),re.S)[1])' > /tmp/app.js
+          node --check /tmp/app.js
+          node --check sw.js
+          python3 -m py_compile engine/server.py
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:

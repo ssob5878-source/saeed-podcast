@@ -2,7 +2,8 @@ from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pathlib import Path
-import tempfile, os, uuid, sys, torch
+import tempfile, os, uuid, sys, re, torch
+import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Audar-TTS-V1"))
 import soundfile as sf
 from audar_tts import load_model, load_codec, synthesize
@@ -31,6 +32,22 @@ codec = load_codec(device=DEVICE)
 OUT = Path(__file__).resolve().parents[1] / "generated_audio"
 OUT.mkdir(exist_ok=True)
 
+def split_text(text, limit=200):
+    """Short chunks: one synthesize() call is capped at about 30 s of audio."""
+    chunks, current = [], ""
+    for sentence in re.split(r"(?<=[.!?؟؛])\s+|\n+", text.strip()):
+        for i, word in enumerate(sentence.split()):
+            if current and len(current) + len(word) + 1 > limit:
+                chunks.append(current)
+                current = ""
+            current = f"{current} {word}".strip()
+        if len(current) > limit // 2:
+            chunks.append(current)
+            current = ""
+    if current:
+        chunks.append(current)
+    return chunks
+
 @app.get("/")
 def home():
     return FileResponse(Path(__file__).resolve().parents[1] / "index.html", media_type="text/html")
@@ -40,7 +57,7 @@ def health():
     return {"ok": True, "engine": "Audar-TTS-V1-Flash", "language": "Arabic + English"}
 
 @app.post("/synthesize")
-async def make_audio(
+def make_audio(
     text: str = Form(...),
     reference_text: str = Form(...),
     reference_audio: UploadFile = File(...),
@@ -53,12 +70,13 @@ async def make_audio(
     ref_path = Path(tempfile.gettempdir()) / f"saeed_ref_{uuid.uuid4().hex}{suffix}"
     out_path = OUT / f"saeed_podcast_{uuid.uuid4().hex}.wav"
     try:
-        ref_path.write_bytes(await reference_audio.read())
-        wav = synthesize(
-            model, tokenizer, codec, text.strip(),
-            ref_wav=str(ref_path),
-            ref_text=reference_text.strip()
-        )
+        ref_path.write_bytes(reference_audio.file.read())
+        pause = np.zeros(int(24000 * 0.25), dtype=np.float32)
+        parts = []
+        for chunk in split_text(text):
+            parts += [synthesize(model, tokenizer, codec, chunk,
+                                 ref_wav=str(ref_path), ref_text=reference_text.strip()), pause]
+        wav = np.concatenate(parts[:-1])
         sf.write(str(out_path), wav, 24000)
         return FileResponse(out_path, media_type="audio/wav", filename=out_path.name)
     except Exception as exc:

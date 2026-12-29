@@ -87,7 +87,7 @@ $("make").addEventListener("click",()=>{
   lines.push("المذيع الثاني: حيّاكم الله. بنستعرض معكم أهم ما ورد في المحتوى.");
   selected.forEach((part,index)=>{
    lines.push((index%2===0?"المذيع الأول: ":"المذيع الثاني: ")+part);
-   if(index===Math.floor(selected.length/2)-1)lines.push("المذيع الآخر: إلى هنا اتضحت الفكرة الأولى، وننتقل الآن إلى بقية النقاط.");
+   if(index===Math.floor(selected.length/2)-1)lines.push("المذيع الأول: إلى هنا اتضحت الفكرة الأولى، وننتقل الآن إلى بقية النقاط.");
   });
   lines.push("المذيع الثاني: هذا كان استعراضًا لأبرز النقاط الواردة في المادة.");
   lines.push("المذيع الأول: شكرًا لاستماعكم، ونلتقي في حلقة جديدة.");
@@ -156,14 +156,14 @@ $("record").addEventListener("click",async()=>{
 });
 $("stoprec").addEventListener("click",()=>{if(recorder&&recorder.state!=="inactive")recorder.stop()});
 $("testEngine").addEventListener("click",async()=>{
- const base=$("engineurl").value.trim().replace(/\\/+$/,"");
+ const base=$("engineurl").value.trim().replace(/\/+$/,"");
  $("ttsstatus").textContent="جارٍ فحص المحرك المحلي...";
  try{const response=await fetch(base+"/health");if(!response.ok)throw new Error("HTTP "+response.status);const data=await response.json();$("ttsstatus").textContent="المحرك متصل: "+data.engine+" — "+data.language}
  catch(error){$("ttsstatus").textContent="المحرك غير متصل. شغّل start-engine-windows.bat على الكمبيوتر وتأكد من ظهور المنفذ 7860. "+error.message}
 });
 $("useDraftVoice").addEventListener("click",()=>{
  if(!draft){$("ttsstatus").textContent="أنشئ مسودة الحلقة أولًا.";return}
- $("targettext").value=draft.replace(/^المذيع (الأول|الثاني):\\s*/gm,"");
+ $("targettext").value=draft.replace(/^المذيع (الأول|الثاني):\s*/gm,"");
  $("ttsstatus").textContent="تم نقل نص الحلقة إلى حقل التوليد. أدخل عينة صوت ونصها المطابق.";
 });
 $("generateVoice").addEventListener("click",async()=>{
