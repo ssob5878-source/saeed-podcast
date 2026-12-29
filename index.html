@@ -55,7 +55,7 @@ function cleanPodcastSource(raw){
   .trim();
 }
 function selectKeySentences(source,limit){
- const stop=new Set("في من على إلى عن أن إن أو ثم مع هذا هذه ذلك التي الذي كما كان تكون يتم حيث بين بعد قبل عند قد ما لا لم لن هو هي هم نحن أنا أنت إذا كل بعض أكثر أقل جدًا جدا".split(" "));
+ const stop=new Set("في من على إلى عن أن إن أو ثم مع هذا هذه ذلك التي الذي كما كان تكون يتم حيث بين بعد قبل عند قد ما لا لم لن هو هي هم نحن أنا أنت إذا كل بعض أكثر أقل جدًا جدا".split(/\s+/));
  const sentences=source.split(/(?<=[.!؟?])\s+/).map(s=>s.trim()).filter(s=>s.length>45);
  if(sentences.length<=limit)return sentences;
  const words=source.toLowerCase().match(/[\u0600-\u06ff]{3,}/g)||[];
@@ -76,7 +76,6 @@ $("make").addEventListener("click",()=>{
  const selected=selectKeySentences(source,count);
  if(!selected.length){status("لم أجد جملًا كافية في المحتوى. أضف نصًا أطول أو ملفًا أوضح.");return}
  const title=$("title").value.trim()||"ملخص المحاضرة";
- const dialect=$("dialect").value;
  const lines=[];
  const intro="أهلًا وسهلًا بكم في SAEED PODCAST. حلقتنا اليوم عن "+title+".";
  if($("mode").value==="one"){
@@ -97,7 +96,7 @@ $("make").addEventListener("click",()=>{
  $("out").textContent=draft;
  $("play").disabled=false;
  $("txt").disabled=false;
- status("تم إعداد مسودة أولية باختيار الجمل الأكثر تكرارًا في موضوع المحتوى وترتيبها. هذه معالجة محلية وليست تلخيصًا توليديًا يفهم السياق بالكامل. اللهجة المختارة: "+dialect+"؛ لا تغيّر النطق بعد.");
+ status("تم إعداد مسودة أولية باختيار الجمل الأكثر دلالة وتكرارًا في النص وترتيبها. هذه معالجة محلية وليست تلخيصًا توليديًا يفهم السياق بالكامل.");
 });
 $("play").addEventListener("click",()=>{
  if(!draft){status("أنشئ المسودة أولًا.");return}
