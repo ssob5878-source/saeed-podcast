@@ -8,6 +8,19 @@ import soundfile as sf
 from audar_tts import load_model, load_codec, synthesize
 
 app = FastAPI(title="SAEED PODCAST Local Arabic Voice Engine")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://ssob5878-source.github.io",
+        "http://127.0.0.1:5500",
+        "http://localhost:5500",
+        "http://127.0.0.1:7860",
+        "http://localhost:7860",
+    ],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
 
 
 DEVICE = os.getenv("AUDAR_DEVICE", "cuda:0" if torch.cuda.is_available() else "cpu")
@@ -15,7 +28,7 @@ DTYPE = torch.bfloat16 if DEVICE.startswith("cuda") else torch.float32
 print(f"Loading Audar-TTS-V1-Flash on {DEVICE}. First launch downloads model weights...")
 model, tokenizer = load_model("audarai/Audar-TTS-V1-Flash", device=DEVICE, dtype=DTYPE)
 codec = load_codec(device=DEVICE)
-OUT = Path("generated_audio")
+OUT = Path(__file__).resolve().parents[1] / "generated_audio"
 OUT.mkdir(exist_ok=True)
 
 @app.get("/")
