@@ -40,26 +40,50 @@ $("read").addEventListener("click",async()=>{
   $("src").value=result;$("charcount").textContent=result.length.toLocaleString("en-US")+" حرف";status("تم استخراج النص بنجاح. اضغط إنشاء مسودة البودكاست.")
  }catch(error){showError(error.message||String(error))}
 });
+function cleanPodcastSource(raw){
+ return raw
+  .replace(/<[^>]*>/g," ")
+  .replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g," ")
+  .replace(/\\[([^\\]]+)\\]\\([^)]*\\)/g,"$1")
+  .replace(/\\*\\*(.*?)\\*\\*/g,"$1")
+  .replace(/[*_~`]/g,"")
+  .replace(/^\\s{0,3}#{1,6}\\s*/gm,"")
+  .replace(/^\\s*[-_=]{3,}\\s*$/gm,"")
+  .replace(/\\[(?:\\d+|م\\s*\\d+)\\]/g,"")
+  .replace(/\\s+/g," ")
+  .replace(/\\b(?:https?:\\/\\/|www\\.)\\S+/g,"")
+  .trim();
+}
 $("make").addEventListener("click",()=>{
- const source=$("src").value.trim();
- if(!source){status("الصق النص أو ارفع ملفًا أولًا.");$("src").focus();return}
- const sentences=source.replace(/\s+/g," ").split(/(?<=[.!؟?])\s+/).filter(part=>part.length>20);
+ const original=$("src").value.trim();
+ if(!original){status("الصق النص أو ارفع ملفًا أولًا.");$("src").focus();return}
+ const source=cleanPodcastSource(original);
+ const sentences=source.split(/(?<=[.!؟?])\\s+/).map(s=>s.trim()).filter(s=>s.length>35);
  const count=Number($("length").value)||9;
- const selected=sentences.length?sentences.slice(0,count):[source.slice(0,1800)];
+ const selected=(sentences.length?sentences:[source]).slice(0,count);
  const title=$("title").value.trim()||"ملخص المحاضرة";
+ const dialect=$("dialect").value;
  const lines=[];
+ const intro="أهلًا وسهلًا بكم في SAEED PODCAST. حلقتنا اليوم عن "+title+".";
  if($("mode").value==="one"){
-  lines.push("أهلًا وسهلًا بكم في SAEED PODCAST. حلقتنا اليوم عن "+title+".");
-  selected.forEach((part,index)=>lines.push("النقطة "+(index+1)+": "+part));
-  lines.push("وبكذا نصل إلى نهاية ملخصنا. شكرًا لاستماعكم.");
+  lines.push(intro);
+  selected.forEach((part,index)=>lines.push("الفكرة "+(index+1)+": "+part));
+  lines.push("وبكذا نصل إلى نهاية حلقتنا. شكرًا لحسن استماعكم.");
  }else{
-  lines.push("المذيع الأول: يا هلا ومرحبًا بكم في SAEED PODCAST. حلقتنا اليوم عن "+title+".");
-  lines.push("المذيع الثاني: حيّاكم الله، خلونا نستعرض أهم الأفكار ببساطة.");
-  selected.forEach(part=>{lines.push("المذيع الأول: "+part);lines.push("المذيع الثاني: جميل، وهذه نقطة مهمة. خلونا نكمل.")});
+  lines.push("المذيع الأول: "+intro);
+  lines.push("المذيع الثاني: حيّاكم الله. بنمشي معكم على أبرز الأفكار بالترتيب.");
+  selected.forEach((part,index)=>{
+   lines.push("المذيع الأول: "+part);
+   if(index%3===2) lines.push("المذيع الثاني: خلونا نربط هذه الأفكار ببعض وننتقل للنقطة التالية.");
+  });
+  lines.push("المذيع الثاني: كذا نكون استعرضنا أبرز ما ورد في المحتوى.");
   lines.push("المذيع الأول: شكرًا لاستماعكم، ونلتقي في حلقة جديدة.");
  }
- draft=lines.join("\n\n");$("out").textContent=draft;$("play").disabled=false;$("txt").disabled=false;
- status("تم إنشاء المسودة. ملاحظة: هذه مسودة استخراجية أولية وليست تلخيصًا ذكيًا دلاليًا.");
+ draft=lines.join("\\n\\n");
+ $("out").textContent=draft;
+ $("play").disabled=false;
+ $("txt").disabled=false;
+ status("تم إعداد مسودة حوارية من المحتوى وتنظيف تنسيقاته. اللهجة المختارة: "+dialect+"؛ اختيارها يضبط الإعداد فقط حاليًا ولا يضمن تحويل النطق إلى تلك اللهجة.");
 });
 $("play").addEventListener("click",()=>{
  if(!draft){status("أنشئ المسودة أولًا.");return}
