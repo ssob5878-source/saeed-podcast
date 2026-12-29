@@ -15,9 +15,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-print("Loading Audar-TTS-V1-Flash. First launch downloads model weights...")
-model, tokenizer = load_model("audarai/Audar-TTS-V1-Flash")
-codec = load_codec()
+DEVICE = os.getenv("AUDAR_DEVICE", "cuda:0")
+print(f"Loading Audar-TTS-V1-Flash on {DEVICE}. First launch downloads model weights...")
+model, tokenizer = load_model("audarai/Audar-TTS-V1-Flash", device=DEVICE)
+codec = load_codec(device=DEVICE)
 OUT = Path("generated_audio")
 OUT.mkdir(exist_ok=True)
 
