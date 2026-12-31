@@ -1,12 +1,10 @@
-# SAEED PODCAST — Studio V16
+# SAEED PODCAST — Studio V17
 
-Free, local-first Arabic podcast drafting studio hosted on GitHub Pages.
-- Import TXT, Markdown, text-layer PDF (bundled PDF.js), or PPTX with embedded text.
-- Extract and organize the source into an editable solo or two-presenter script; no AI service, API keys, or invented facts.
-- Save drafts in this browser and download TXT.
-- Listen using locally installed Arabic device voices, if available. Device TTS does not produce downloadable audio files.
-- Record your own microphone and download the browser's actual audio format.
-- The app shell is available offline after first successful installation; PDF reader assets are cached on first PDF import. Scanned PDFs and OCR are not supported.
-- Drafts are local browser storage, not a cloud backup. Existing legacy engine files are not used by the studio.
+Local-first Arabic podcast drafting studio on GitHub Pages.
+- Import TXT, Markdown, text-layer PDF (bundled PDF.js), or PPTX with embedded text. Scanned PDF OCR is not supported.
+- Draft an editable single- or two-presenter script locally, save drafts in this browser, download TXT, use locally installed Arabic device voices, or record your own microphone.
+- Optional Gemini: select or record audio, transcribe it, write an actual podcast dialogue, and generate single- or dual-speaker downloadable WAV. Uses Gemini 3.5 Flash-Lite and Gemini 3.8 Flash-Lite TTS; requires network access and a personal API key. No automatic retries or fallback to paid models.
+- A key is stored only in page memory and is never committed or persisted. Use a dedicated Free Tier project without billing enabled. The application cannot verify billing status or guarantee quotas; free-tier content may be used by Google to improve products. Do not submit confidential material.
+- The app shell works offline after first successful installation; PDF reader assets are cached on first PDF import. The cloud features require internet. Drafts are local storage, not a cloud backup. Generated audio must be downloaded to preserve it. Existing legacy engine files are not used by the studio.
 
 PDF.js is distributed under Apache-2.0; see vendor/PDFJS-LICENSE.txt.

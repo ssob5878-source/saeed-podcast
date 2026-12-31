@@ -22,13 +22,14 @@ jobs:
       - name: Check studio JavaScript syntax
         run: |
           node --check ui.js
+          node --check gemini.js
           node --check sw.js
           node --check vendor/pdf.min.mjs
           node --check vendor/pdf.worker.min.mjs
       - name: Prepare public studio assets
         run: |
           mkdir -p _site/vendor
-          cp index.html ui.js style.css sw.js manifest.webmanifest icon.svg _site/
+          cp index.html ui.js gemini.js style.css sw.js manifest.webmanifest icon.svg _site/
           cp vendor/* _site/vendor/
       - name: Configure Pages
         uses: actions/configure-pages@v5
