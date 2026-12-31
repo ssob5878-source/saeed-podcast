@@ -43,7 +43,74 @@
 <div class="page-heading"><p class="eyebrow">الاستوديو</p><h1 id="studio-title">استمع لحلقتك.</h1><p>أنتج الحلقة بصوت Gemini، أو استمع محليًا، أو سجّلها بنفسك.</p></div><div class="steps"><span>١ المحتوى</span><span>٢ الإعداد</span><span>٣ النص</span><span class="active">٤ الاستوديو</span></div>
 <div class="panel cloud-studio" id="cloud-studio"><div class="player-top"><div><small id="cloud-studio-mode">صوتان طبيعيان · MP3 / WAV</small><h2>إنتاج البودكاست</h2></div><div class="live-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
 <p class="hint">يحوّل Gemini نص الحلقة إلى تسجيل فعلي. لا يحتاج لأصوات عربية مثبتة على الجهاز.</p>
-<div class="voice-row" id="cloud-voices"><div><label for="cloud-voice1" class="label">صوت المقدّم الأول</label><select id="cloud-voice1"><option value="Charon">Charon · رجالي هادئ وواضح</option><option value="Orus">Orus · رجالي ثابت وحازم</option><option value="Algenib">Algenib · رجالي أجش</option><option value="Rasalgethi">Rasalgethi · رجالي واضح</option><option value="Puck">Puck · رجالي حيوي</option></select></div><div id="cloud-voice2-wrap"><label for="cloud-voice2" class="label">صوت المقدّم الثاني</label><select id="cloud-voice2"><option value="Orus">Orus · رجالي ثابت وحازم</option><option value="Charon">Charon · رجالي هادئ وواضح</option><option value="Algenib">Algenib · رجالي أجش</option><option value="Fenrir">Fenrir · رجالي قوي وحيوي</option><option value="Umbriel">Umbriel · رجالي سلس</option></select></div></div>
+<div class="voice-row" id="cloud-voices">
+<div><label for="cloud-voice1" class="label">صوت المقدّم الأول</label><select id="cloud-voice1"><optgroup label="أصوات رجالية">
+<option value="Achird">Achird · ودود</option>
+<option value="Algenib">Algenib · أجش</option>
+<option value="Algieba">Algieba · ناعم</option>
+<option value="Alnilam">Alnilam · حازم</option>
+<option value="Charon" selected>Charon · إخباري وواضح</option>
+<option value="Enceladus">Enceladus · هوائي وهادئ</option>
+<option value="Fenrir">Fenrir · حيوي</option>
+<option value="Iapetus">Iapetus · واضح</option>
+<option value="Orus">Orus · ثابت وحازم</option>
+<option value="Puck">Puck · مفعم بالحيوية</option>
+<option value="Rasalgethi">Rasalgethi · إخباري</option>
+<option value="Sadachbia">Sadachbia · نشيط</option>
+<option value="Sadaltager">Sadaltager · مثقف</option>
+<option value="Schedar">Schedar · متزن</option>
+<option value="Umbriel">Umbriel · سلس</option>
+<option value="Zubenelgenubi">Zubenelgenubi · عفوي</option>
+</optgroup><optgroup label="أصوات نسائية">
+<option value="Achernar">Achernar · ناعم</option>
+<option value="Aoede">Aoede · رقيق ومنعش</option>
+<option value="Autonoe">Autonoe · مشرق</option>
+<option value="Callirrhoe">Callirrhoe · هادئ وودود</option>
+<option value="Despina">Despina · ناعم</option>
+<option value="Erinome">Erinome · واضح</option>
+<option value="Gacrux">Gacrux · ناضج</option>
+<option value="Kore">Kore · حازم</option>
+<option value="Laomedeia">Laomedeia · مفعم بالحيوية</option>
+<option value="Leda">Leda · شبابي</option>
+<option value="Pulcherrima">Pulcherrima · قوي وواضح</option>
+<option value="Sulafat">Sulafat · دافئ</option>
+<option value="Vindemiatrix">Vindemiatrix · لطيف</option>
+<option value="Zephyr">Zephyr · مشرق</option>
+</optgroup></select></div>
+<div id="cloud-voice2-wrap"><label for="cloud-voice2" class="label">صوت المقدّم الثاني</label><select id="cloud-voice2"><optgroup label="أصوات رجالية">
+<option value="Achird">Achird · ودود</option>
+<option value="Algenib">Algenib · أجش</option>
+<option value="Algieba">Algieba · ناعم</option>
+<option value="Alnilam">Alnilam · حازم</option>
+<option value="Charon">Charon · إخباري وواضح</option>
+<option value="Enceladus">Enceladus · هوائي وهادئ</option>
+<option value="Fenrir">Fenrir · حيوي</option>
+<option value="Iapetus">Iapetus · واضح</option>
+<option value="Orus" selected>Orus · ثابت وحازم</option>
+<option value="Puck">Puck · مفعم بالحيوية</option>
+<option value="Rasalgethi">Rasalgethi · إخباري</option>
+<option value="Sadachbia">Sadachbia · نشيط</option>
+<option value="Sadaltager">Sadaltager · مثقف</option>
+<option value="Schedar">Schedar · متزن</option>
+<option value="Umbriel">Umbriel · سلس</option>
+<option value="Zubenelgenubi">Zubenelgenubi · عفوي</option>
+</optgroup><optgroup label="أصوات نسائية">
+<option value="Achernar">Achernar · ناعم</option>
+<option value="Aoede">Aoede · رقيق ومنعش</option>
+<option value="Autonoe">Autonoe · مشرق</option>
+<option value="Callirrhoe">Callirrhoe · هادئ وودود</option>
+<option value="Despina">Despina · ناعم</option>
+<option value="Erinome">Erinome · واضح</option>
+<option value="Gacrux">Gacrux · ناضج</option>
+<option value="Kore">Kore · حازم</option>
+<option value="Laomedeia">Laomedeia · مفعم بالحيوية</option>
+<option value="Leda">Leda · شبابي</option>
+<option value="Pulcherrima">Pulcherrima · قوي وواضح</option>
+<option value="Sulafat">Sulafat · دافئ</option>
+<option value="Vindemiatrix">Vindemiatrix · لطيف</option>
+<option value="Zephyr">Zephyr · مشرق</option>
+</optgroup></select></div>
+</div>
 <button class="primary full" id="generate-audio">✦ توليد البودكاست الصوتي</button><p id="ai-audio-status" class="status" role="status" hidden></p>
 <div id="ai-audio-result" hidden><audio id="ai-audio-player" controls></audio><div class="actions-grid"><button id="download-ai-mp3" class="primary">تنزيل MP3</button><button id="download-ai-audio" class="secondary">تنزيل WAV</button></div><p id="mp3-status" class="status" role="status" hidden></p><p class="hint">ترميز MP3: <a href="./vendor/LAME-LICENSE.txt" target="_blank" rel="noopener">LAME (LGPL)</a></p></div>
 <p class="hint">يتطلب الاتصال ومفتاحًا لمشروع Gemini مجاني. لا نعيد الطلب تلقائيًا عند نفاد الحصة.</p></div>
