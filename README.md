@@ -1,38 +1,12 @@
-# SAEED PODCAST
+# SAEED PODCAST — Studio V16
 
-واجهة عربية RTL قابلة للتثبيت + محرك استنساخ صوت محلي اختياري.
+Free, local-first Arabic podcast drafting studio hosted on GitHub Pages.
+- Import TXT, Markdown, text-layer PDF (bundled PDF.js), or PPTX with embedded text.
+- Extract and organize the source into an editable solo or two-presenter script; no AI service, API keys, or invented facts.
+- Save drafts in this browser and download TXT.
+- Listen using locally installed Arabic device voices, if available. Device TTS does not produce downloadable audio files.
+- Record your own microphone and download the browser's actual audio format.
+- The app shell is available offline after first successful installation; PDF reader assets are cached on first PDF import. Scanned PDFs and OCR are not supported.
+- Drafts are local browser storage, not a cloud backup. Existing legacy engine files are not used by the studio.
 
-## الواجهة
-https://ssob5878-source.github.io/saeed-podcast/
-
-## ما يعمل في الواجهة
-- لصق نص طويل أو استخراج نص من TXT وPDF وPPTX.
-- إنشاء مسودة حوار أولية محليًا دون رصيد GPT.
-- تشغيل النص بأصوات Android/المتصفح المتاحة (جودة اللهجة مرتبطة بأصوات النظام).
-- تنزيل نص الحلقة.
-- أدوات فحص اتصال محرك الصوت ونقل مسودة الحلقة إلى حقل التوليد.
-
-## حدود مهمة
-- اختيار اللهجة في الواجهة لا يحوّل صوت النظام تلقائيًا إلى اللهجة المحددة.
-- منشئ المسودة الحالي استخراج محلي للجمل المهمة، وليس نموذجًا لغويًا يفهم المحاضرة أو ينتج حوارًا إبداعيًا بمستوى NotebookLM.
-- محرك Audar المحلي يحتاج كمبيوتر؛ GitHub Pages لا يستضيف النموذج ولا يشغّله.
-- مسار Audar الحالي ينتج WAV، وليس MP3.
-- لا يوجد حتى الآن محرك مستقل يعمل بالكامل على الهاتف.
-- لا تستخدم استنساخ الصوت إلا لصوتك أو لصوت لديك إذن صريح باستخدامه.
-
-## تشغيل محرك الصوت على Windows
-المتطلبات: Python 3.11 (موصى به)، Git for Windows، مساحة تخزين واتصال إنترنت أول مرة لتنزيل النموذج. معالج رسومي متوافق يحسن الأداء؛ CPU قد يكون بطيئًا جدًا.
-
-1. نزّل المستودع كاملًا كملف ZIP وفك الضغط، أو استنسخه باستخدام Git.
-2. شغّل `start-engine-windows.bat`.
-3. اترك نافذة الطرفية مفتوحة حتى تظهر رسالة تشغيل Uvicorn على المنفذ 7860.
-4. في واجهة الموقع، اجعل عنوان المحرك `http://127.0.0.1:7860`.
-5. اضغط «اختبار اتصال محرك الصوت». يجب أن تظهر حالة الاتصال.
-6. ارفع عينة صوت تملك حق استخدامها، وأدخل النص المطابق لها.
-7. اضغط «استخدام نص الحلقة الحالية» لنقل المسودة إلى خانة النص، ثم ولّد الصوت.
-
-### ملاحظات
-- التثبيت الأول قد يستغرق وقتًا وينزّل أوزانًا كبيرة.
-- لا تُغلق نافذة المحرك أثناء التوليد.
-- GitHub Pages يستضيف الواجهة فقط؛ الملفات الصوتية تبقى على الكمبيوتر المحلي.
-- راجع رخصة AudarAI الرسمية قبل أي استخدام تجاري.
+PDF.js is distributed under Apache-2.0; see vendor/PDFJS-LICENSE.txt.

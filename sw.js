@@ -1,14 +1,11 @@
-const CACHE="saeed-podcast-shell-v15";
-const CORE=["./","./index.html","./manifest.webmanifest","./icon.svg"];
-self.addEventListener("install",event=>{self.skipWaiting();event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)))});
-self.addEventListener("activate",event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(key=>key.startsWith("saeed-podcast-shell-")&&key!==CACHE).map(key=>caches.delete(key)));await self.clients.claim()})()));
-self.addEventListener("fetch",event=>{
- if(event.request.method!=="GET")return;
- const url=new URL(event.request.url);
- if(url.origin!==location.origin)return;
- if(event.request.mode==="navigate"||url.pathname.endsWith(".html")||url.pathname.endsWith(".js")){
-  event.respondWith(fetch(event.request).then(response=>{const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(event.request,copy));return response}).catch(()=>caches.match(event.request).then(hit=>hit||caches.match("./index.html"))));
- }else{
-  event.respondWith(caches.match(event.request).then(hit=>hit||fetch(event.request).then(response=>{const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(event.request,copy));return response})));
- }
+const CACHE='saeed-podcast-shell-v16';
+const CORE=['./','./index.html','./style.css?v=16','./ui.js?v=16','./manifest.webmanifest','./icon.svg'];
+self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('saeed-podcast-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',event=>{
+ const req=event.request,url=new URL(req.url),scope=new URL(self.registration.scope);
+ if(req.method!=='GET'||url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return;
+ if(req.mode==='navigate'){event.respondWith(fetch(req,{cache:'no-cache'}).then(res=>{if(!res.ok)throw Error('navigation');return res}).catch(()=>caches.open(CACHE).then(c=>c.match('./index.html'))));return}
+ if(!/\.(?:js|mjs|css|svg|webmanifest)$/.test(url.pathname))return;
+ event.respondWith(caches.open(CACHE).then(async cache=>{const found=await cache.match(req);if(found)return found;const response=await fetch(req);if(response.ok)await cache.put(req,response.clone());return response}));
 });

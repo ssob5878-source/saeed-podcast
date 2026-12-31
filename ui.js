@@ -1,128 +1,70 @@
-(function () {
-  "use strict";
-  const $ = id => document.getElementById(id);
-  const make = (tag, cls, html) => {
-    const e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (html) e.innerHTML = html;
-    return e;
-  };
-
-  document.head.appendChild(make("style", "", `
-:root{--line:#2b3150;--gold-light:#ffb4a2;--gold:#ff6b57;--muted:#a9afc9;--txt:#f4f1ea}
-body{background:radial-gradient(circle at 50% -10%,#2a2350,#0c0e1a 55%) fixed;min-height:100vh}
-.wrap{max-width:620px;padding-bottom:40px}.hero,.foot,.tag{display:none}.grid{display:block}
-.card{background:#141829;border-radius:24px;box-shadow:none;margin-top:16px}
-.mark{border-radius:50%;border-color:#ff6b57}
-input,select,textarea,.output,.drop{background:#0e1120;border-color:#343b60}
-.btn,.btn.alt{border-radius:999px;box-shadow:none;border:0;background:#242a47;color:#f4f1ea}
-.btn:not(.alt){background:#ff6b57;color:#160b09}
-.screen{display:none}.screen.on{display:block;animation:in .25s}
-@keyframes in{from{opacity:0;transform:translateY(8px)}}
-.steps{display:flex;gap:6px;margin-top:16px}
-.steps i{flex:1;height:5px;border-radius:9px;background:#242a47}.steps i.on{background:#ff6b57}
-.nav{display:flex;gap:8px;margin-top:14px}.nav .btn{flex:1;min-height:50px}
-.air{text-align:center;padding:48px 0 24px}
-.air div{width:120px;height:120px;margin:auto;border-radius:50%;background:#ff6b57;box-shadow:0 0 0 16px #ff6b5722,0 0 0 34px #ff6b5710;display:grid;place-items:center;font-size:52px}
-.air h1{margin:52px 0 8px}
-.home .btn{display:block;width:100%;min-height:54px;margin-top:10px}
-#status{margin-top:14px;text-align:center}
-@media(prefers-reduced-motion:reduce){.screen.on{animation:none}}
-`));
-
-  const cards = document.querySelectorAll(".card");
-  const [content, setup, episode, clone] = cards;
-  const grid = document.querySelector(".grid");
-  const steps = ["content", "setup", "script", "studio"];
-  const bar = make("div", "steps", "<i></i><i></i><i></i><i></i>");
-  grid.before(bar);
-
-  const screens = {};
-  ["home", "content", "setup", "script", "studio", "clone", "settings"].forEach(n => {
-    screens[n] = make("div", "screen");
-    grid.appendChild(screens[n]);
-  });
-  const go = name => { location.hash = name; };
-
-  const button = (text, to, alt, guard) => {
-    const b = make("button", alt ? "btn alt" : "btn", text);
-    b.type = "button";
-    b.onclick = () => { if (!guard || guard()) go(to); };
-    return b;
-  };
-  const nav = (screen, ...buttons) => {
-    const n = make("div", "nav");
-    n.append(...buttons);
-    screens[screen].appendChild(n);
-  };
-
-  screens.home.className += " home";
-  screens.home.append(
-    make("div", "air", "<div>🎙️</div><h1>محاضرتك صارت حلقة</h1><p class='muted'>أربع خطوات وتسمعها بلهجتك</p>"),
-    button("حلقة جديدة", "content"),
-    button("استنساخ الصوت", "clone", true),
-    button("الإعدادات", "settings", true)
-  );
-
-  const script = make("section", "card", "<h2>نص الحلقة</h2>");
-  script.append($("out"), $("txt"));
-  const settings = make("section", "card", "<h2>الإعدادات</h2>");
-  settings.append($("apikey").closest(".field"));
-
-  content.querySelector("h2").textContent = "أضف محتواك";
-  setup.querySelector("h2").textContent = "جهّز الحلقة";
-  episode.querySelector("h2").textContent = "الاستوديو";
-  clone.querySelector("summary h2").textContent = "استنساخ الصوت";
-  clone.querySelector("details").open = true;
-
-  screens.content.appendChild(content);
-  screens.setup.appendChild(setup);
-  screens.script.appendChild(script);
-  screens.studio.appendChild(episode);
-  screens.clone.appendChild(clone);
-  screens.settings.appendChild(settings);
-  grid.after($("status"));
-
-  const hasText = () => {
-    if ($("src").value.trim()) return true;
-    $("status").textContent = "الصق النص أو استخرجه من الملف أولًا.";
-    return false;
-  };
-  const hasDraft = () => {
-    if (!$("play").disabled) return true;
-    $("status").textContent = "ولّد نص الحلقة أولًا.";
-    return false;
-  };
-
-  nav("content", button("الرئيسية", "home", true), button("التالي", "setup", false, hasText));
-  nav("setup", button("رجوع", "content", true), button("الإعدادات", "settings", true));
-  nav("script", button("رجوع", "setup", true), button("حوّله لصوت", "studio", false, hasDraft));
-  nav("studio", button("النص", "script", true), button("الرئيسية", "home", true));
-  nav("clone", button("الرئيسية", "home", true));
-  const back = make("button", "btn", "تم");
-  back.type = "button";
-  back.onclick = () => history.back();
-  nav("settings", back);
-
-  function show() {
-    const name = screens[location.hash.slice(1)] ? location.hash.slice(1) : "home";
-    Object.keys(screens).forEach(k => screens[k].classList.toggle("on", k === name));
-    const i = steps.indexOf(name);
-    bar.style.display = i < 0 ? "none" : "flex";
-    [...bar.children].forEach((s, n) => s.classList.toggle("on", n <= i));
-    $("status").style.display = name === "home" ? "none" : "block";
-    scrollTo(0, 0);
-  }
-  addEventListener("hashchange", show);
-  show();
-
-  // ينتقل لشاشة النص أول ما يجهز
-  new MutationObserver(() => go("script")).observe($("out"), { childList: true });
-
-  // لو المفتاح ناقص يفتح الإعدادات
-  ["smart", "episode", "transcribe"].forEach(id =>
-    $(id).addEventListener("click", () => {
-      if (!$("apikey").value.trim()) go("settings");
-    })
-  );
+'use strict';
+(()=>{
+const $=id=>document.getElementById(id), $$=s=>Array.from(document.querySelectorAll(s)), KEY='saeed-podcast-studio-v16', LIB='saeed-podcast-library-v16';
+const MAX=600000, blank=()=>({id:'',source:'',title:'',format:'solo',length:'medium',tone:'gulf',draft:''});
+const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
+let state={...blank(),...read(KEY,{})}, library=read(LIB,[]);if(!Array.isArray(library))library=[];
+let screen='home', timer, storageWarned=false, fileEpoch=0, busy=false;
+function put(key,val){try{localStorage.setItem(key,JSON.stringify(val));return true}catch{if(!storageWarned){toast('تعذر الحفظ المحلي. يمكنك تنزيل نص الحلقة بدلًا منه.');storageWarned=true}return false}}
+function persist(){clearTimeout(timer);put(KEY,state)}
+function changed(){clearTimeout(timer);timer=setTimeout(persist,250)}
+function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),3500)}
+function status(id,msg,type=''){const el=$(id);el.textContent=msg;el.className='status '+type;el.hidden=!msg}
+function words(s){return (s.trim().match(/\S+/g)||[]).length}
+function fmt(n){return new Intl.NumberFormat('ar').format(n)}
+function safeTitle(){return (state.title.trim()||'حلقة جديدة').slice(0,120)}
+function sourceCount(){$('source-count').textContent=fmt(words(state.source))+' كلمة'}
+function editorCount(){let n=words(state.draft);$('word-count').textContent=fmt(n)+' كلمة';$('duration-count').textContent=(n?fmt(Math.max(1,Math.round(n/125))):'0')+' دقيقة تقريبًا'}
+function sync(){ $('source-text').value=state.source;$('episode-title').value=state.title;$('draft-title').value=state.title;$('draft').value=state.draft;for(const key of ['format','length','tone']){for(const input of $$('input[name="'+key+'"]'))input.checked=input.value===state[key]}sourceCount();editorCount();$('resume').hidden=!(state.source.trim()||state.draft.trim());}
+function renderList(target,items,canDelete){const root=$(target);root.replaceChildren();if(!items.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد حلقات محفوظة بعد.';root.append(empty);return}for(const episode of items){const el=document.createElement('div');el.className='episode';const info=document.createElement('div'),title=document.createElement('b'),meta=document.createElement('small');title.textContent=episode.title||'حلقة بدون عنوان';meta.textContent=fmt(words(episode.draft||''))+' كلمة · '+new Date(episode.updated).toLocaleDateString('ar');info.append(title,meta);const actions=document.createElement('div');actions.className='episode-actions';let open=document.createElement('button');open.textContent='فتح';open.addEventListener('click',()=>{if(recording()){toast('أوقف التسجيل أولًا.');return}if(state.id!==episode.id&&state.draft&&state.draft!==library.find(x=>x.id===state.id)?.draft&&!confirm('توجد مسودة حالية غير محفوظة في المكتبة. فتح الحلقة المحفوظة؟'))return;state={...blank(),...episode};sync();persist();go('editor')});actions.append(open);if(canDelete){const del=document.createElement('button');del.className='delete';del.textContent='حذف';del.addEventListener('click',()=>{if(!confirm('حذف هذه الحلقة من المكتبة؟'))return;const next=library.filter(x=>x.id!==episode.id);if(put(LIB,next)){library=next;if(state.id===episode.id){state.id='';persist()}renderLists();toast('حُذفت الحلقة من المكتبة.')}});actions.append(del)}el.append(info,actions);root.append(el)}}
+function renderLists(){const sorted=[...library].sort((a,b)=>b.updated-a.updated);renderList('recent',sorted.slice(0,3),false);renderList('library-list',sorted,true)}
+function validScreen(name){if(!['home','source','setup','editor','studio','library'].includes(name))return 'home';if((name==='editor'||name==='studio')&&!state.draft.trim())return state.source.trim()?'setup':'source';if(name==='setup'&&!state.source.trim())return 'source';return name}
+function show(name){name=validScreen(name);if(screen==='studio'&&name!=='studio')stopSpeech();screen=name;$$('.screen').forEach(el=>el.hidden=el.id!==name);$$('.bottom-nav button').forEach(b=>{const active=b.dataset.go===name||(b.dataset.go==='source'&&['setup','editor','studio'].includes(name));b.classList.toggle('selected',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});if(name==='home'||name==='library'){renderLists();$('resume').hidden=!(state.source.trim()||state.draft.trim())}if(name==='studio')prepareStudio();if(name==='setup')$('episode-title').value=state.title;window.scrollTo({top:0,behavior:'instant'})}
+function go(name,replace=false){if(screen==='studio'&&name!=='studio'&&recording()){toast('أوقف التسجيل قبل مغادرة الاستوديو.');return}name=validScreen(name);persist();if(location.hash!=='#'+name){history[replace?'replaceState':'pushState'](null,'','#'+name)}show(name)}
+window.addEventListener('popstate',()=>{if(recording()&&screen==='studio'&&location.hash!=='#studio'){history.pushState(null,'','#studio');toast('أوقف التسجيل قبل مغادرة الاستوديو.');return}show(location.hash.slice(1))});
+$$('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
+document.querySelector('.brand').addEventListener('click',e=>{e.preventDefault();go('home')});
+$$('[data-action="new"]').forEach(b=>b.addEventListener('click',()=>{if(recording()){toast('أوقف التسجيل أولًا.');return}if((state.source.trim()||state.draft.trim())&&!confirm('بدء حلقة جديدة؟ تأكد من حفظ المسودة الحالية في المكتبة.'))return;fileEpoch++;busy=false;state=blank();$('file').value='';status('file-status','');status('source-error','');sync();go('source')}));
+$('resume').addEventListener('click',()=>go(state.draft.trim()?'editor':'source'));
+$('source-text').addEventListener('input',e=>{state.source=e.target.value;sourceCount();status('source-error','');changed()});
+$('episode-title').addEventListener('input',e=>{state.title=e.target.value;changed()});
+$('draft-title').addEventListener('input',e=>{state.title=e.target.value;changed()});
+$('draft').addEventListener('input',e=>{state.draft=e.target.value;editorCount();changed()});
+$$('input[type=radio]').forEach(e=>e.addEventListener('change',()=>{if(e.checked){state[e.name]=e.value;changed()}}));
+$('source-next').addEventListener('click',()=>{if(busy){status('source-error','انتظر انتهاء قراءة الملف.','error');return}if(!state.source.trim()){status('source-error','أضف نصًا أولًا.','error');return}go('setup')});
+function download(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+function filename(s){return s.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').trim().slice(0,100)||'podcast'}
+function splitSentences(source){return source.replace(/\r/g,'').replace(/^\s*#{1,6}\s*/gm,'').replace(/^\s*[-*•]\s+/gm,'').split(/\n+|(?<=[.!؟?؛])\s+/u).map(x=>x.trim()).filter(Boolean)}
+function draftFromSource(){const source=state.source.trim(), chunks=splitSentences(source), limit={short:5,medium:12,long:24}[state.length]||12;let picked=chunks;if(chunks.length>limit){const freq=new Map();for(const w of source.toLowerCase().match(/[\p{L}]{4,}/gu)||[])freq.set(w,(freq.get(w)||0)+1);const scored=chunks.map((t,i)=>({t,i,score:(t.toLowerCase().match(/[\p{L}]{4,}/gu)||[]).reduce((a,w)=>a+Math.min(10,freq.get(w)||0),0)/Math.sqrt(Math.max(1,words(t)))}));const chosen=new Set([0]);scored.sort((a,b)=>b.score-a.score).forEach(x=>{if(chosen.size<limit)chosen.add(x.i)});picked=chunks.filter((_,i)=>chosen.has(i))}const gulf=state.tone==='gulf', intro=gulf?'يا هلا وسهلا، حيّاكم الله. اليوم حلقتنا عن «'+safeTitle()+'».':'مرحبًا بكم. نتناول في هذه الحلقة موضوع «'+safeTitle()+'».', outro=gulf?'وبكذا نكون وصلنا لنهاية حلقتنا. يعطيكم العافية على الاستماع.':'إلى هنا نصل إلى ختام حلقتنا. شكرًا لكم على الاستماع.';const speaker=(s,n)=>state.format==='duo'?'المقدّم '+n+': '+s:s;return [speaker(intro,1),...picked.map((t,i)=>speaker(t,i%2+1)),speaker(outro,2)].join('\n\n')}
+$('generate').addEventListener('click',()=>{if(!state.source.trim()){go('source');return}if(!state.title.trim()){state.title=splitSentences(state.source)[0]?.slice(0,72)||'حلقة جديدة'}if(state.draft.trim()&&!confirm('ستُستبدل المسودة الحالية. هل تتابع؟'))return;state.draft=draftFromSource();sync();go('editor')});
+$('save').addEventListener('click',()=>{if(!state.draft.trim()){status('edit-status','لا يوجد نص للحفظ.','error');return}const id=state.id||globalThis.crypto?.randomUUID?.()||Date.now().toString(36), item={...state,id,title:safeTitle(),updated:Date.now()};const next=[item,...library.filter(x=>x.id!==id)];if(put(LIB,next)){library=next;state.id=id;state.title=item.title;persist();renderLists();status('edit-status','تم حفظ الحلقة في المكتبة المحلية.','ok')}else status('edit-status','تعذر الحفظ. نزّل النص لحمايته.','error')});
+$('download-text').addEventListener('click',()=>{if(!state.draft.trim()){status('edit-status','أضف نصًا قبل التنزيل.','error');return}download(new Blob(['\ufeff'+safeTitle()+'\n\n'+state.draft],{type:'text/plain;charset=utf-8'}),filename(safeTitle())+'.txt');status('edit-status','تم تجهيز ملف النص.','ok')});
+$('studio-next').addEventListener('click',()=>{if(!state.draft.trim()){status('edit-status','أضف نصًا قبل الانتقال.','error');return}go('studio')});
+let pdfModule;
+async function pdfText(file){pdfModule??=import('./vendor/pdf.min.mjs');let p;try{p=await pdfModule}catch(e){pdfModule=null;throw new Error('تعذر تحميل قارئ PDF المحلي. اتصل بالإنترنت مرة واحدة ثم أعد المحاولة.')}p.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',location.href).href;const doc=await p.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,useSystemFonts:true,disableFontFace:true}).promise;try{const out=[];for(let i=1;i<=Math.min(doc.numPages,250);i++){const page=await doc.getPage(i),tc=await page.getTextContent();out.push(tc.items.map(x=>x.str!==undefined?x.str+(x.hasEOL?'\n':' '):'').join('').trim());if(out.join('\n').length>MAX)break}return out.join('\n\n')}finally{await doc.destroy()}}
+async function pptxText(file){const buf=await file.arrayBuffer(),v=new DataView(buf),u=new Uint8Array(buf),len=u.length;let eoc=-1;for(let i=len-22;i>=Math.max(0,len-65557);i--){if(v.getUint32(i,true)===0x06054b50){eoc=i;break}}if(eoc<0)throw new Error('ملف PowerPoint غير صالح.');const count=v.getUint16(eoc+10,true);let pos=v.getUint32(eoc+16,true);const slides=[];const decoder=new TextDecoder();for(let i=0;i<count;i++){if(pos+46>len||v.getUint32(pos,true)!==0x02014b50)throw new Error('تعذر قراءة بنية الملف.');const method=v.getUint16(pos+10,true),compressed=v.getUint32(pos+20,true),size=v.getUint32(pos+24,true),n=v.getUint16(pos+28,true),extra=v.getUint16(pos+30,true),comment=v.getUint16(pos+32,true),offset=v.getUint32(pos+42,true);const name=decoder.decode(u.subarray(pos+46,pos+46+n));const match=name.match(/^ppt\/slides\/slide(\d+)\.xml$/);if(match)slides.push({method,compressed,size,offset,number:+match[1]});pos+=46+n+extra+comment}let output=[];for(const s of slides.sort((a,b)=>a.number-b.number).slice(0,250)){if(s.size>5000000||s.offset+30>len||v.getUint32(s.offset,true)!==0x04034b50)throw new Error('ملف الشرائح غير مدعوم.');const begin=s.offset+30+v.getUint16(s.offset+26,true)+v.getUint16(s.offset+28,true);if(begin+s.compressed>len)throw new Error('ملف الشرائح تالف.');let bytes=u.subarray(begin,begin+s.compressed);if(s.method===8){if(!('DecompressionStream'in window))throw new Error('متصفحك لا يدعم قراءة PowerPoint محليًا. حدّثه.');const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();const parts=[];let total=0;try{for(;;){const{done,value}=await reader.read();if(done)break;total+=value.length;if(total>5000000)throw new Error('شريحة كبيرة أكثر من الحد المدعوم.');parts.push(value)}}finally{await reader.cancel().catch(()=>{})}bytes=new Uint8Array(await new Blob(parts).arrayBuffer())}else if(s.method!==0)throw new Error('طريقة ضغط غير مدعومة.');const doc=new DOMParser().parseFromString(decoder.decode(bytes),'application/xml');const text=Array.from(doc.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/main','t')).map(x=>x.textContent).join('\n');if(text.trim())output.push(text);if(output.join('\n').length>MAX)break}return output.join('\n\n')}
+$('file').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;const epoch=++fileEpoch;busy=true;status('file-status','جارٍ استخراج نص '+file.name+'…');try{if(file.size>30*1024*1024)throw new Error('الحد الأقصى للملف 30 ميجابايت.');const ext=file.name.split('.').pop().toLowerCase();let text;if(['txt','md'].includes(ext))text=await file.text();else if(ext==='pdf')text=await pdfText(file);else if(ext==='pptx')text=await pptxText(file);else throw new Error('اختر ملف TXT أو MD أو PDF نصي أو PPTX.');if(epoch!==fileEpoch)return;if(!text.trim())throw new Error('لم يُعثر على نص قابل للاستخراج. الصور والملفات الممسوحة غير مدعومة.');state.source=text.slice(0,MAX);$('source-text').value=state.source;sourceCount();persist();status('file-status','تم استخراج '+fmt(words(state.source))+' كلمة من '+file.name+(text.length>MAX?' (تم الاقتصار على الحد المدعوم).':'.'),'ok')}catch(err){if(epoch===fileEpoch)status('file-status',err.message||'تعذر قراءة الملف.','error')}finally{if(epoch===fileEpoch){busy=false;e.target.value=''}}});
+const synth=window.speechSynthesis;let voices=[],queue=[],line=0,token=0,playing=false,paused=false,utterance;
+function voiceOptions(){if(!synth)return;voices=synth.getVoices().filter(v=>/^ar(?:[-_]|$)/i.test(v.lang)&&v.localService);for(const id of ['voice1','voice2']){const select=$(id),old=select.value;select.replaceChildren();if(!voices.length){const o=document.createElement('option');o.textContent='لا يوجد صوت عربي محلي';o.value='';select.append(o)}voices.forEach(v=>{const o=document.createElement('option');o.value=v.voiceURI;o.textContent=v.name+' ('+v.lang+')';select.append(o)});if(voices.some(v=>v.voiceURI===old))select.value=old;else if(id==='voice2'&&voices.length>1)select.selectedIndex=1;select.disabled=!voices.length}}
+function refreshVoices(){voiceOptions();status('voice-status',voices.length?'تم العثور على '+fmt(voices.length)+' صوت عربي محلي.':'لا يوجد صوت عربي محلي متاح. أضف اللغة العربية في إعدادات تحويل النص إلى كلام بجهازك، ثم حدّث القائمة.',voices.length?'ok':'');$('refresh-voices').hidden=!synth;controls()}
+function parseQueue(text){const result=[];for(const para of text.split(/\n+/)){const m=para.match(/^\s*المقدّ?م\s*([12١٢])\s*[:：]\s*/);const speaker=m&&/[2٢]/.test(m[1])?2:1;let rest=(m?para.slice(m[0].length):para).trim();while(rest.length>200){let n=rest.lastIndexOf(' ',200);if(n<70)n=200;result.push({speaker,text:rest.slice(0,n).trim()});rest=rest.slice(n).trim()}if(rest)result.push({speaker,text:rest})}return result}
+function controls(){const disabled=!voices.length||!queue.length||recording();$('play').disabled=disabled;$('prev-line').disabled=disabled||line===0;$('next-line').disabled=disabled||line>=queue.length-1;$('stop').disabled=!playing&&!paused;$('play').textContent=playing?'Ⅱ':'▶';$('play').setAttribute('aria-label',playing?'إيقاف مؤقت':'تشغيل');$('playing-wave').classList.toggle('playing',playing);$('play-state').textContent=playing?'يقرأ الآن':paused?'متوقف مؤقتًا':'متوقف';$('play-count').textContent=queue.length?fmt(line+1)+' / '+fmt(queue.length):'0 / 0';$('play-progress').style.width=(queue.length?((line+(playing?0:1))/queue.length)*100:0)+'%'}
+function displayLine(){$('current-line').textContent=queue[line]?.text||'لا يوجد نص للقراءة.';controls()}
+function stopSpeech(reset=false){token++;playing=paused=false;utterance=null;if(synth)synth.cancel();if(reset)line=0;displayLine()}
+function speak(){if(!voices.length||!queue.length||recording())return;const part=queue[line];if(!part)return;const v=voices.find(x=>x.voiceURI===$(part.speaker===2?'voice2':'voice1').value)||voices[0];if(!v)return;const my=++token;const u=new SpeechSynthesisUtterance(part.text);utterance=u;u.voice=v;u.lang=v.lang;u.rate=Number($('rate').value);playing=true;paused=false;displayLine();u.onend=()=>{if(my!==token)return;if(line+1<queue.length){line++;speak()}else{playing=paused=false;utterance=null;displayLine();$('play-state').textContent='انتهت القراءة'}};u.onerror=e=>{if(my!==token)return;playing=paused=false;utterance=null;displayLine();status('voice-status','تعذرت القراءة من محرك الجهاز. جرّب صوتًا آخر أو أعد تشغيل قائمة الأصوات.','error')};try{synth.speak(u)}catch{stopSpeech();status('voice-status','تعذر تشغيل محرك القراءة.','error')}}
+function prepareStudio(){stopSpeech(true);queue=parseQueue(state.draft);line=0;$('studio-title').textContent=safeTitle();$('voice2-wrap').hidden=state.format!=='duo'&&!queue.some(q=>q.speaker===2);$('record-script').textContent=state.draft;refreshVoices();displayLine();if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){$('record').disabled=true;status('record-status','التسجيل غير متاح في هذا المتصفح.')}controls()}
+$('refresh-voices').addEventListener('click',refreshVoices);if(synth)synth.addEventListener('voiceschanged',refreshVoices);
+$('play').addEventListener('click',()=>{if(playing){synth.pause();playing=false;paused=true;controls()}else if(paused){synth.resume();playing=true;paused=false;controls()}else{if(line===queue.length-1&&$('play-state').textContent==='انتهت القراءة')line=0;speak()}});
+$('stop').addEventListener('click',()=>stopSpeech(true));
+function skip(amount){const was=playing;stopSpeech();line=Math.max(0,Math.min(queue.length-1,line+amount));displayLine();if(was)speak()}
+$('prev-line').addEventListener('click',()=>skip(-1));$('next-line').addEventListener('click',()=>skip(1));$('rate').addEventListener('input',()=>{$('rate-value').textContent=Number($('rate').value).toFixed(1)+'×';if(playing||paused){stopSpeech();toast('تم تغيير السرعة؛ اضغط تشغيل للمتابعة.')}});
+for(const id of ['voice1','voice2'])$(id).addEventListener('change',()=>{if(playing||paused)stopSpeech()});
+let recorder=null,stream=null,chunks=[],recordBlob=null,recordUrl='',recordPending=false,recordTimer,recordStart;
+function recording(){return recordPending||recorder?.state==='recording'}
+$('record').addEventListener('click',async()=>{if(recording())return;if(recordBlob&&!confirm('استبدال التسجيل الحالي؟ نزّله أولًا إذا كنت تحتاج إليه.'))return;recordPending=true;$('record').disabled=true;status('record-status','جارٍ طلب إذن الميكروفون…');try{stopSpeech();stream=await navigator.mediaDevices.getUserMedia({audio:true});let mime=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus','audio/webm'].find(x=>MediaRecorder.isTypeSupported(x));recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{clearInterval(recordTimer);stream?.getTracks().forEach(t=>t.stop());stream=null;const nextBlob=new Blob(chunks,{type:recorder.mimeType||chunks[0]?.type||'audio/webm'});if(nextBlob.size){recordBlob=nextBlob;if(recordUrl)URL.revokeObjectURL(recordUrl);recordUrl=URL.createObjectURL(recordBlob);$('record-audio').src=recordUrl;$('record-audio').hidden=false;$('record-download').hidden=false;status('record-status','التسجيل جاهز. استمع إليه أو نزّله.','ok')}else status('record-status','لم يتم تسجيل صوت. أعد المحاولة.','error');recordPending=false;$('record').disabled=false;$('record-stop').disabled=true;document.querySelector('.rec-dot').classList.remove('active');controls()};recorder.onerror=()=>{status('record-status','حدث خطأ في التسجيل.','error');if(recorder.state==='recording')recorder.stop()};recorder.start(1000);recordPending=false;recordStart=Date.now();$('record-stop').disabled=false;document.querySelector('.rec-dot').classList.add('active');recordTimer=setInterval(()=>{const s=Math.floor((Date.now()-recordStart)/1000);status('record-status','جارٍ التسجيل · '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'));if(s>=1800&&recorder.state==='recording')recorder.stop()},1000);status('record-status','بدأ التسجيل.');controls()}catch(err){stream?.getTracks().forEach(t=>t.stop());stream=null;recordPending=false;$('record').disabled=false;status('record-status','تعذر استخدام الميكروفون. تأكد من السماح له من إعدادات المتصفح.','error');controls()}});
+$('record-stop').addEventListener('click',()=>{if(recorder?.state==='recording'){recordPending=true;recorder.stop();$('record-stop').disabled=true;status('record-status','جارٍ تجهيز التسجيل…')}});
+$('record-download').addEventListener('click',()=>{if(!recordBlob)return;const type=recordBlob.type;const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':type.includes('wav')?'wav':'webm';download(recordBlob,filename(safeTitle())+'-recording.'+ext)});
+window.addEventListener('beforeunload',e=>{persist();if(recording()||recordBlob){e.preventDefault();e.returnValue=''}});
+sync();renderLists();go(location.hash.slice(1)||'home',true);
+if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offline-state').textContent='جاهز دون إنترنت · V16'}).catch(()=>{$('offline-state').textContent='التخزين دون إنترنت غير متاح · V16'})}
 })();
