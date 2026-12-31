@@ -130,13 +130,43 @@ $('source-record').addEventListener('click',async()=>{
 $('source-record-stop').addEventListener('click',()=>{if(sourceRecorder?.state==='recording'){sourcePending=true;sourceRecorder.stop();$('source-record-stop').disabled=true;status('source-audio-status','جارٍ تجهيز التسجيل…')}});
 $('transcribe').addEventListener('click',()=>{if(!sourceBlob||!hasCloud())return;if(state.source.trim()&&!confirm('سيحل النص المفرّغ محل نص المصدر الحالي. متابعة؟'))return;const audio=sourceBlob;runCloud('transcribe-status','جارٍ تفريغ التسجيل عبر Gemini…',(key,signal)=>gemini.transcribe(audio,key,signal),result=>{state.source=result;sync();persist();status('transcribe-status','تم التفريغ. راجع النص أدناه ثم انتقل للإعداد.','ok');$('source-text').scrollIntoView({block:'center',behavior:'smooth'})})});
 $('generate-ai').addEventListener('click',()=>{if(!state.source.trim()){go('source');return}if(!hasCloud())return;if(state.draft.trim()&&!confirm('سيحل النص الجديد محل المسودة الحالية. متابعة؟'))return;if(!state.title.trim())state.title=splitSentences(state.source)[0]?.slice(0,72)||'حلقة جديدة';const snapshot={...state};runCloud('ai-draft-status','جارٍ تأليف الحلقة عبر Gemini…',(key,signal)=>gemini.writeEpisode(snapshot,key,signal),result=>{state.draft=result;sync();persist();status('ai-draft-status','تم تأليف الحلقة.','ok');go('editor');status('edit-status','تم إنشاء مسودة Gemini. راجعها قبل إنتاج الصوت.','ok')})});
-function refreshAiAudio(){const duo=state.format==='duo'||gemini?.parseTurns(state.draft).some(t=>t.speaker===2);$('cloud-voice2-wrap').hidden=!duo;$('cloud-studio-mode').textContent=duo?'صوتان طبيعيان · ملف WAV':'صوت طبيعي · ملف WAV';const visible=!!aiAudio&&aiAudioScript===state.draft;$('ai-audio-result').hidden=!visible;if(visible){status('ai-audio-status','الحلقة الصوتية جاهزة، نزّلها للحفاظ عليها.','ok')}else if(aiAudio){status('ai-audio-status','غيّرت نص الحلقة. ولّد الصوت مجددًا ليطابق المسودة الحالية.')}else status('ai-audio-status','')}
-$('generate-audio').addEventListener('click',()=>{if(!hasCloud())return;const script=state.draft,title=safeTitle(),options={duo:state.format==='duo',voice1:$('cloud-voice1').value,voice2:$('cloud-voice2').value,tone:state.tone};if(aiAudio&&aiAudioScript===script&&!confirm('توليد نسخة صوتية جديدة؟ هذا يستخدم طلبًا إضافيًا من حصتك.'))return;stopSpeech();$('record-audio').pause();$('ai-audio-player').pause();runCloud('ai-audio-status','جارٍ إنتاج البودكاست الصوتي… قد يستغرق عدة دقائق.',(key,signal)=>gemini.produce(script,options,key,signal),blob=>{if(aiAudioUrl)URL.revokeObjectURL(aiAudioUrl);aiAudio=blob;aiAudioScript=script;aiAudioTitle=title;aiAudioUrl=URL.createObjectURL(blob);$('ai-audio-player').src=aiAudioUrl;refreshAiAudio()})});
+function refreshAiAudio(){const duo=state.format==='duo'||gemini?.parseTurns(state.draft).some(t=>t.speaker===2);$('cloud-voice2-wrap').hidden=!duo;$('cloud-studio-mode').textContent=duo?'صوتان طبيعيان · MP3 / WAV':'صوت طبيعي · MP3 / WAV';const visible=!!aiAudio&&aiAudioScript===state.draft;$('ai-audio-result').hidden=!visible;if(visible){status('ai-audio-status','الحلقة الصوتية جاهزة، نزّلها للحفاظ عليها.','ok')}else if(aiAudio){status('ai-audio-status','غيّرت نص الحلقة. ولّد الصوت مجددًا ليطابق المسودة الحالية.')}else status('ai-audio-status','')}
+$('generate-audio').addEventListener('click',()=>{if(!hasCloud())return;const script=state.draft,title=safeTitle(),options={duo:state.format==='duo',voice1:$('cloud-voice1').value,voice2:$('cloud-voice2').value,tone:state.tone};if(aiAudio&&aiAudioScript===script&&!confirm('توليد نسخة صوتية جديدة؟ هذا يستخدم طلبًا إضافيًا من حصتك.'))return;stopSpeech();$('record-audio').pause();$('ai-audio-player').pause();runCloud('ai-audio-status','جارٍ إنتاج البودكاست الصوتي… قد يستغرق عدة دقائق.',(key,signal)=>gemini.produce(script,options,key,signal),blob=>{if(aiAudioUrl)URL.revokeObjectURL(aiAudioUrl);resetMp3();aiAudio=blob;aiAudioScript=script;aiAudioTitle=title;aiAudioUrl=URL.createObjectURL(blob);$('ai-audio-player').src=aiAudioUrl;refreshAiAudio()})});
 $('download-ai-audio').addEventListener('click',()=>{if(aiAudio&&aiAudioScript===state.draft)download(aiAudio,filename(aiAudioTitle)+'-podcast.wav')});
+let mp3Worker=null,mp3Timer=null,mp3Cache=null,mp3Source=null;
+function resetMp3(){
+ if(mp3Worker)mp3Worker.terminate();mp3Worker=null;clearTimeout(mp3Timer);mp3Timer=null;mp3Cache=null;mp3Source=null;
+ $('download-ai-mp3').disabled=false;$('download-ai-mp3').textContent='تنزيل MP3';status('mp3-status','');
+}
+$('download-ai-mp3').addEventListener('click',()=>{
+ if(!aiAudio||aiAudioScript!==state.draft||mp3Worker)return;
+ const source=aiAudio,name=filename(aiAudioTitle)+'-podcast.mp3',button=$('download-ai-mp3');
+ if(mp3Cache&&mp3Source===source){download(mp3Cache,name);return}
+ const fail=()=>{if(mp3Worker)mp3Worker.terminate();mp3Worker=null;clearTimeout(mp3Timer);mp3Timer=null;button.disabled=false;button.textContent='تنزيل MP3';status('mp3-status','تعذر تحويل الصوت إلى MP3 على هذا الجهاز. حاول مرة أخرى أو نزّل WAV.','error')};
+ try{
+  mp3Worker=new Worker('./mp3-worker.js?v=19');const job=mp3Worker;
+  button.disabled=true;button.textContent='جارٍ التحويل…';status('mp3-status','يتم ضغط الصوت محليًا دون استهلاك حصة Gemini.');
+  mp3Timer=setTimeout(()=>{if(mp3Worker===job)fail()},300000);
+  job.onerror=()=>{if(mp3Worker===job)fail()};
+  job.onmessage=({data})=>{
+   if(mp3Worker!==job)return;
+   if(data.type==='progress'){button.textContent='تحويل '+data.percent+'٪';return}
+   if(data.type!=='done'||!data.blob?.size){fail();return}
+   job.terminate();mp3Worker=null;clearTimeout(mp3Timer);mp3Timer=null;
+   button.disabled=false;button.textContent='تنزيل MP3';
+   if(aiAudio!==source||aiAudioScript!==state.draft){status('mp3-status','');return}
+   mp3Cache=data.blob;mp3Source=source;
+   status('mp3-status','ملف MP3 جاهز. إذا لم يبدأ التحميل، اضغط الزر مرة أخرى.','ok');
+   download(mp3Cache,name);
+  };
+  job.postMessage({wav:source});
+ }catch(_){fail()}
+});
+
 $('record-to-source').addEventListener('click',()=>{if(!recordBlob||recording()||cloudTask)return;if(sourceBlob&&!confirm('استخدام هذا التسجيل بدل صوت المصدر الحالي؟'))return;if(loadSourceAudio(recordBlob)){go('source');toast('التسجيل جاهز. اضغط تفريغ الصوت إلى نص.')}});
 $('ai-audio-player').addEventListener('play',()=>{stopSpeech();$('record-audio').pause()});
 $('record-audio').addEventListener('play',()=>{$('ai-audio-player').pause();stopSpeech()});
 
 sync();renderLists();go(location.hash.slice(1)||'home',true);
-if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offline-state').textContent='جاهز دون إنترنت · V18'}).catch(()=>{$('offline-state').textContent='التخزين دون إنترنت غير متاح · V18'})}
+if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offline-state').textContent='جاهز دون إنترنت · V19'}).catch(()=>{$('offline-state').textContent='التخزين دون إنترنت غير متاح · V19'})}
 })();
