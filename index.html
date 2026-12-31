@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101421"><meta name="description" content="استوديو سعيد للبودكاست: حوّل محتواك إلى مسودة حلقة واستمع إليها محليًا.">
 <title>SAEED PODCAST — استوديو الحلقات</title>
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=17"><script src="gemini.js?v=17" defer></script><script src="ui.js?v=17" defer></script>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=18"><script src="gemini.js?v=18" defer></script><script src="ui.js?v=18" defer></script>
 </head>
 <body>
 <div class="shell">
@@ -54,15 +54,16 @@
 <section id="library" class="screen" hidden><div class="page-heading"><p class="eyebrow">المكتبة</p><h1>حلقاتك.</h1><p>المسودات المحفوظة في هذا المتصفح فقط.</p></div><button class="primary full" data-action="new">+ حلقة جديدة</button><div id="library-list" class="library-list"></div><p class="hint">نزّل النصوص التي تهمّك؛ حذف بيانات المتصفح يزيل المكتبة المحلية.</p></section>
 </main>
 <nav class="bottom-nav" aria-label="التنقل"><button data-go="home" class="selected"><span>⌂</span>الرئيسية</button><button data-go="source"><span>＋</span>إنشاء</button><button data-go="library"><span>▤</span>المكتبة</button></nav>
-<footer><span>SAEED PRO</span><span id="offline-state">استوديو محلي · V17</span></footer>
+<footer><span>SAEED PRO</span><span id="offline-state">استوديو محلي · V18</span></footer>
 </div>
 <dialog id="cloud-dialog" class="cloud-dialog"><div class="dialog-head"><div><small class="eyebrow">اختياري</small><h2>ربط Gemini</h2></div><button id="close-cloud" class="round" aria-label="إغلاق">×</button></div>
 <p>أضف مفتاحك من مشروع مجاني في Google AI Studio. لا يحتاج إلى حساب جديد داخل الاستوديو.</p>
 <label for="gemini-key" class="label">مفتاح API</label><input id="gemini-key" type="password" autocomplete="off" spellcheck="false" placeholder="الصق مفتاحك هنا">
-<div class="cloud-note">المفتاح مؤقت في ذاكرة الصفحة فقط، ولا يُرفع إلى GitHub أو يُحفظ في المتصفح. لا يمكن للتطبيق التحقق من حالة الفوترة؛ لا تستخدم مفتاح مشروع مدفوع.</div>
+<div class="cloud-note">مع خيار التذكّر، يُحفظ المفتاح دون تشفير في متصفح هذا الجهاز، وليس في ملفات GitHub. قد تقرؤه صفحات أخرى على نطاق الموقع نفسه. استخدمه على جهازك الشخصي فقط، ومن مشروع مجاني دون فوترة.</div>
 <label class="consent"><input type="checkbox" id="free-confirm"><span>أؤكد أن مفتاحي من مشروع الخطة المجانية بدون تفعيل الفوترة.</span></label>
 <label class="consent"><input type="checkbox" id="privacy-confirm"><span>أوافق أن تُرسل النصوص أو التسجيلات التي أختار معالجتها إلى Google، وقد تستخدمها الخدمة لتحسين منتجاتها في الخطة المجانية. لن أرسل محتوى سريًا.</span></label>
-<p class="status" id="cloud-status" role="status" hidden></p><button class="primary full" id="connect-cloud">حفظ المفتاح لهذه الجلسة</button><button class="secondary full" id="disconnect-cloud" hidden>فصل Gemini وإزالة المفتاح</button>
+<label class="consent"><input type="checkbox" id="remember-key" checked><span>تذكّر المفتاح على هذا الجهاز دون رمز إضافي.</span></label>
+<p class="status" id="cloud-status" role="status" hidden></p><button class="primary full" id="connect-cloud">حفظ المفتاح</button><button class="secondary full" id="disconnect-cloud" hidden>فصل Gemini وإزالة المفتاح</button>
 <a class="text-btn cloud-doc" href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener noreferrer">إدارة مفاتيح API ↗</a></dialog>
 <div id="cloud-work" class="cloud-work" hidden><span id="cloud-work-message">جارٍ المعالجة…</span><button id="cancel-cloud" class="secondary">إلغاء</button></div>
 <div id="toast" role="status" aria-live="polite"></div>

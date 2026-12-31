@@ -68,14 +68,37 @@ $('record-download').addEventListener('click',()=>{if(!recordBlob)return;const t
 window.addEventListener('beforeunload',e=>{persist();if(recording()||sourceRecording()||cloudTask||recordBlob||aiAudio||sourceBlob){e.preventDefault();e.returnValue=''}});
 // Gemini is deliberately optional; the key lives only in this page's memory.
 const gemini=window.PodcastGemini, cloudDialog=$('cloud-dialog');
-let previousCloudFocus=null;
-function showCloud(){if(cloudTask){toast('انتظر انتهاء الطلب أو ألغِه.');return}previousCloudFocus=document.activeElement;$('gemini-key').value='';$('free-confirm').checked=false;$('privacy-confirm').checked=false;$('disconnect-cloud').hidden=!cloudKey;status('cloud-status',cloudKey?'Gemini متصل لهذه الجلسة. اترك الحقل فارغًا إذا لم ترغب بتغييره.':'');if(!cloudDialog.open)cloudDialog.showModal()}
+const GEMINI_KEY_STORAGE='saeed-podcast-gemini-remember-v1';
+let previousCloudFocus=null,rememberedKey=false;
+function validCloudKey(key){return typeof key==='string'&&key.length>=20&&!/\s/.test(key)}
+function restoreLocalGemini(){try{const data=JSON.parse(localStorage.getItem(GEMINI_KEY_STORAGE)||'null');if(data&&validCloudKey(data.key)&&data.free===true&&data.privacy===true){cloudKey=data.key;rememberedKey=true}}catch(_){}}
+function showCloud(){if(cloudTask){toast('انتظر انتهاء الطلب أو ألغِه.');return}previousCloudFocus=document.activeElement;$('gemini-key').value='';$('free-confirm').checked=!!cloudKey;$('privacy-confirm').checked=!!cloudKey;$('remember-key').checked=cloudKey?rememberedKey:true;$('disconnect-cloud').hidden=!cloudKey;status('cloud-status',cloudKey?(rememberedKey?'المفتاح محفوظ على هذا المتصفح.':'المفتاح محفوظ لهذه الجلسة فقط.')+' اترك الحقل فارغًا للإبقاء عليه.':'');if(!cloudDialog.open)cloudDialog.showModal()}
 function closeCloud(){if(cloudDialog.open)cloudDialog.close();$('gemini-key').value='';if(previousCloudFocus?.focus)previousCloudFocus.focus()}
-function setCloudLabel(){$('cloud-label').textContent=cloudKey?'Gemini متصل':'ربط Gemini';$('open-cloud').classList.toggle('connected',!!cloudKey)}
+function setCloudLabel(){$('cloud-label').textContent=cloudKey?'Gemini جاهز':'ربط Gemini';$('open-cloud').classList.toggle('connected',!!cloudKey)}
 $('open-cloud').addEventListener('click',showCloud);$('close-cloud').addEventListener('click',closeCloud);
 cloudDialog.addEventListener('close',()=>{$('gemini-key').value='';$('free-confirm').checked=false;$('privacy-confirm').checked=false});
-$('connect-cloud').addEventListener('click',()=>{const key=$('gemini-key').value.trim();if(!key){status('cloud-status','الصق مفتاح API أولًا.','error');return}if(key.length<20||/\s/.test(key)){status('cloud-status','تحقق من صيغة المفتاح.','error');return}if(!$('free-confirm').checked||!$('privacy-confirm').checked){status('cloud-status','أكد الخطة المجانية والموافقة على إرسال المحتوى المختار.','error');return}cloudKey=key;setCloudLabel();closeCloud();toast('تم ربط المفتاح لهذه الجلسة. سيُختبر عند أول طلب.')});
-$('disconnect-cloud').addEventListener('click',()=>{cloudKey='';setCloudLabel();closeCloud();toast('تم فصل Gemini وإزالة المفتاح من ذاكرة الصفحة.')});
+$('connect-cloud').addEventListener('click',()=>{
+ const key=$('gemini-key').value.trim()||cloudKey;
+ if(!key){status('cloud-status','الصق مفتاح API أولًا.','error');return}
+ if(!validCloudKey(key)){status('cloud-status','تحقق من صيغة المفتاح.','error');return}
+ if(!$('free-confirm').checked||!$('privacy-confirm').checked){status('cloud-status','أكد الخطة المجانية والموافقة على إرسال المحتوى المختار.','error');return}
+ const remember=$('remember-key').checked;
+ try{
+  if(remember)localStorage.setItem(GEMINI_KEY_STORAGE,JSON.stringify({key,free:true,privacy:true}));
+  else localStorage.removeItem(GEMINI_KEY_STORAGE);
+  rememberedKey=remember;cloudKey=key;setCloudLabel();closeCloud();
+  toast(rememberedKey?'تم حفظ المفتاح على هذا المتصفح.':'تم ربط المفتاح لهذه الجلسة فقط.');
+ }catch(_){
+  cloudKey=key;rememberedKey=false;setCloudLabel();$('disconnect-cloud').hidden=false;$('gemini-key').value='';
+  status('cloud-status','تعذر تحديث تخزين المتصفح. المفتاح الحالي جاهز لهذه الجلسة فقط. إذا سبق حفظ مفتاح، امسح بيانات الموقع أو احذفه عند توفر التخزين.','error');
+ }
+});
+$('disconnect-cloud').addEventListener('click',()=>{
+ cloudKey='';rememberedKey=false;setCloudLabel();$('gemini-key').value='';
+ try{localStorage.removeItem(GEMINI_KEY_STORAGE);closeCloud();toast('تم فصل Gemini وحذف المفتاح المحفوظ.')}
+ catch(_){status('cloud-status','تم فصل Gemini عن الجلسة، لكن تعذر حذف المفتاح من التخزين. امسح بيانات الموقع من إعدادات المتصفح.','error')}
+});
+restoreLocalGemini();setCloudLabel();
 function hasCloud(){if(cloudTask){toast('يوجد طلب قيد المعالجة.');return false}if(!gemini){toast('لم يتم تحميل موصل Gemini. حدّث التطبيق.');return false}if(!cloudKey){showCloud();return false}if(recording()||sourceRecording()){toast('أوقف التسجيل أولًا.');return false}if(navigator.onLine===false){toast('Gemini يحتاج إلى الإنترنت.');return false}return true}
 function setCloudBusy(on,message){$('cloud-work').hidden=!on;$('cloud-work-message').textContent=message||'';for(const id of ['generate-ai','generate','generate-audio','source-record','source-audio-file','record-to-source','record','source-next','file']){const el=$(id);if(on){el.dataset.cloudDisabled=String(el.disabled);el.disabled=true}else if(el.dataset.cloudDisabled!==undefined){el.disabled=el.dataset.cloudDisabled==='true';delete el.dataset.cloudDisabled}}$('transcribe').disabled=on||!sourceBlob||sourceRecording();$('source-text').readOnly=on;$('episode-title').readOnly=on;$('draft').readOnly=on;$('draft-title').readOnly=on;for(const e of $$('input[type=radio]'))e.disabled=on;for(const id of ['cloud-voice1','cloud-voice2'])$(id).disabled=on}
 async function runCloud(statusId,message,action,onSuccess){
@@ -115,5 +138,5 @@ $('ai-audio-player').addEventListener('play',()=>{stopSpeech();$('record-audio')
 $('record-audio').addEventListener('play',()=>{$('ai-audio-player').pause();stopSpeech()});
 
 sync();renderLists();go(location.hash.slice(1)||'home',true);
-if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offline-state').textContent='جاهز دون إنترنت · V17'}).catch(()=>{$('offline-state').textContent='التخزين دون إنترنت غير متاح · V17'})}
+if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offline-state').textContent='جاهز دون إنترنت · V18'}).catch(()=>{$('offline-state').textContent='التخزين دون إنترنت غير متاح · V18'})}
 })();
