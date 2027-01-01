@@ -17,14 +17,14 @@ function safeTitle(){return (state.title.trim()||'حلقة جديدة').slice(0,
 function sourceCount(){$('source-count').textContent=fmt(words(state.source))+' كلمة'}
 function editorCount(){let n=words(state.draft);$('word-count').textContent=fmt(n)+' كلمة';$('duration-count').textContent=(n?fmt(Math.max(1,Math.round(n/125))):'0')+' دقيقة تقريبًا'}
 function sync(){ $('source-text').value=state.source;$('episode-title').value=state.title;$('draft-title').value=state.title;$('draft').value=state.draft;for(const key of ['format','length','tone','genre','intent','delivery']){for(const input of $$('input[name="'+key+'"]'))input.checked=input.value===state[key]}sourceCount();editorCount();syncGenre();$('resume').hidden=!(state.source.trim()||state.draft.trim());}
-const genreNames={podcast:'بودكاست',story:'قصة',poem:'قصيدة',shila:'شيلة إلقائية',lecture:'محاضرة',news:'نشرة إخبارية',ad:'إعلان',debate:'مناظرة'};
+const genreNames={podcast:'بودكاست',story:'حكاية',poem:'إلقاء شعري',shila:'شيلة إلقائية',documentary:'وثائقي',lecture:'محاضرة',news:'تقرير صوتي',ad:'تعليق صوتي',debate:'وجهات نظر'};
 function genreName(genre){return genreNames[genre]||genreNames.podcast}
 function syncGenre(){
  const isPodcast=state.genre==='podcast';
  $('generate').textContent=isPodcast?'إنشاء مسودة محلية بدون إنترنت':'استخدام النص الأصلي دون تأليف';
  $('local-mode-hint').textContent=isPodcast?'الصياغة المحلية تنظّم المصدر فقط، لا تولّد معلومات جديدة ولا تغيّر لهجته.':'التحويل الإبداعي يحتاج Gemini. يمكنك أيضًا نقل النص الأصلي كما هو دون إنترنت.';
- const creative=$$('input[name="intent"]').find(x=>x.value==='creative');creative.disabled=state.genre==='news'||!!cloudTask;
- if(state.genre==='news'&&state.intent==='creative'){state.intent='source';$$('input[name="intent"]').forEach(x=>x.checked=x.value==='source')}
+ const creative=$$('input[name="intent"]').find(x=>x.value==='creative');const factual=['news','documentary'].includes(state.genre);creative.disabled=factual||!!cloudTask;
+ if(factual&&state.intent==='creative'){state.intent='source';$$('input[name="intent"]').forEach(x=>x.checked=x.value==='source')}
 }
 function renderList(target,items,canDelete){const root=$(target);root.replaceChildren();if(!items.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد حلقات محفوظة بعد.';root.append(empty);return}for(const episode of items){const el=document.createElement('div');el.className='episode';const info=document.createElement('div'),title=document.createElement('b'),meta=document.createElement('small');title.textContent=episode.title||'حلقة بدون عنوان';meta.textContent=genreName(episode.genre)+' · '+fmt(words(episode.draft||''))+' كلمة · '+new Date(episode.updated).toLocaleDateString('ar');info.append(title,meta);const actions=document.createElement('div');actions.className='episode-actions';let open=document.createElement('button');open.textContent='فتح';open.addEventListener('click',()=>{if(recording()||sourceRecording()||cloudTask){toast('أوقف التسجيل أو المعالجة أولًا.');return}if(state.id!==episode.id&&state.draft&&state.draft!==library.find(x=>x.id===state.id)?.draft&&!confirm('توجد مسودة حالية غير محفوظة في المكتبة. فتح الحلقة المحفوظة؟'))return;state={...blank(),...episode};sync();persist();go('editor')});actions.append(open);if(canDelete){const del=document.createElement('button');del.className='delete';del.textContent='حذف';del.addEventListener('click',()=>{if(!confirm('حذف هذه الحلقة من المكتبة؟'))return;const next=library.filter(x=>x.id!==episode.id);if(put(LIB,next)){library=next;if(state.id===episode.id){state.id='';persist()}renderLists();toast('حُذفت الحلقة من المكتبة.')}});actions.append(del)}el.append(info,actions);root.append(el)}}
 function renderLists(){const sorted=[...library].sort((a,b)=>b.updated-a.updated);renderList('recent',sorted.slice(0,3),false);renderList('library-list',sorted,true);if(screen==='library')renderAudioLibrary()}
@@ -34,13 +34,22 @@ function go(name,replace=false){if(name!==screen&&(cloudTask||sourceRecording())
 window.addEventListener('popstate',()=>{if(cloudTask||sourceRecording()){history.pushState(null,'','#'+screen);toast('أوقف التسجيل أو المعالجة أولًا.');return}if(recording()&&screen==='studio'&&location.hash!=='#studio'){history.pushState(null,'','#studio');toast('أوقف التسجيل قبل مغادرة الاستوديو.');return}show(location.hash.slice(1))});
 $$('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
 document.querySelector('.brand').addEventListener('click',e=>{e.preventDefault();go('home')});
-$$('[data-action="new"]').forEach(b=>b.addEventListener('click',()=>{if(recording()||sourceRecording()||cloudTask){toast('أوقف التسجيل أو المعالجة أولًا.');return}if((state.source.trim()||state.draft.trim()||sourceBlob)&&!confirm('بدء حلقة جديدة؟ تأكد من حفظ المسودة الحالية في المكتبة.'))return;fileEpoch++;busy=false;clearSourceAudio();state=blank();$('file').value='';status('file-status','');status('source-error','');sync();go('source')}));
+function startProject(genre='podcast'){
+ if(recording()||sourceRecording()||cloudTask){toast('أوقف التسجيل أو المعالجة أولًا.');return}
+ if((state.source.trim()||state.draft.trim()||sourceBlob)&&!confirm('بدء مشروع جديد؟ تأكد من حفظ المسودة الحالية في المكتبة.'))return;
+ fileEpoch++;busy=false;clearSourceAudio();state=blank();state.genre=genre;state.format=genre==='debate'?'duo':'solo';
+ if(genre==='story'||genre==='documentary')state.delivery='cinematic';
+ if(genre==='news'||genre==='lecture')state.delivery='formal';
+ $('file').value='';status('file-status','');status('source-error','');sync();go('source')
+}
+$$('[data-action="new"]').forEach(b=>b.addEventListener('click',()=>startProject()));
+$$('[data-genre]').forEach(b=>b.addEventListener('click',()=>startProject(b.dataset.genre)));
 $('resume').addEventListener('click',()=>go(state.draft.trim()?'editor':'source'));
 $('source-text').addEventListener('input',e=>{state.source=e.target.value;sourceCount();status('source-error','');changed()});
 $('episode-title').addEventListener('input',e=>{state.title=e.target.value;changed()});
 $('draft-title').addEventListener('input',e=>{state.title=e.target.value;changed()});
 $('draft').addEventListener('input',e=>{state.draft=e.target.value;editorCount();changed()});
-$$('input[type=radio]').forEach(e=>e.addEventListener('change',()=>{if(e.checked){state[e.name]=e.value;if(e.name==='genre'){if(e.value==='debate')state.format='duo';else if(['poem','shila','news','ad','lecture'].includes(e.value))state.format='solo';$$('input[name=format]').forEach(x=>x.checked=x.value===state.format);syncGenre()}changed()}}));
+$$('input[type=radio]').forEach(e=>e.addEventListener('change',()=>{if(e.checked){state[e.name]=e.value;if(e.name==='genre'){if(e.value==='debate')state.format='duo';else if(['poem','shila','news','ad','lecture','documentary'].includes(e.value))state.format='solo';$$('input[name=format]').forEach(x=>x.checked=x.value===state.format);syncGenre()}changed()}}));
 $('source-next').addEventListener('click',()=>{if(cloudTask||sourceRecording()){toast('انتظر انتهاء معالجة التسجيل.');return}if(busy){status('source-error','انتظر انتهاء قراءة الملف.','error');return}if(!state.source.trim()){status('source-error','أضف نصًا أولًا.','error');return}go('setup')});
 function download(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 function filename(s){return s.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').trim().slice(0,100)||'podcast'}
@@ -109,7 +118,7 @@ $('disconnect-cloud').addEventListener('click',()=>{
 });
 restoreLocalGemini();setCloudLabel();
 function hasCloud(){if(cloudTask){toast('يوجد طلب قيد المعالجة.');return false}if(!gemini){toast('لم يتم تحميل موصل Gemini. حدّث التطبيق.');return false}if(!cloudKey){showCloud();return false}if(recording()||sourceRecording()){toast('أوقف التسجيل أولًا.');return false}if(navigator.onLine===false){toast('Gemini يحتاج إلى الإنترنت.');return false}return true}
-function setCloudBusy(on,message){$('cloud-work').hidden=!on;$('cloud-work-message').textContent=message||'';for(const id of ['generate-ai','generate','generate-audio','generate-snippet','source-record','source-audio-file','record-to-source','record','source-next','file']){const el=$(id);if(on){el.dataset.cloudDisabled=String(el.disabled);el.disabled=true}else if(el.dataset.cloudDisabled!==undefined){el.disabled=el.dataset.cloudDisabled==='true';delete el.dataset.cloudDisabled}}$('transcribe').disabled=on||!sourceBlob||sourceRecording();$('source-text').readOnly=on;$('episode-title').readOnly=on;$('draft').readOnly=on;$('draft-title').readOnly=on;for(const e of $$('input[type=radio]'))e.disabled=on;for(const id of ['cloud-voice1','cloud-voice2'])$(id).disabled=on;if(!on)syncGenre()}
+function setCloudBusy(on,message){$('cloud-work').hidden=!on;document.body.dataset.cloudActive=String(on);$('cloud-work-message').textContent=message||'';for(const id of ['generate-ai','generate','generate-audio','generate-snippet','source-record','source-audio-file','record-to-source','record','source-next','file']){const el=$(id);if(on){el.dataset.cloudDisabled=String(el.disabled);el.disabled=true}else if(el.dataset.cloudDisabled!==undefined){el.disabled=el.dataset.cloudDisabled==='true';delete el.dataset.cloudDisabled}}$('transcribe').disabled=on||!sourceBlob||sourceRecording();$('source-text').readOnly=on;$('episode-title').readOnly=on;$('draft').readOnly=on;$('draft-title').readOnly=on;for(const e of $$('input[type=radio]'))e.disabled=on;for(const id of ['cloud-voice1','cloud-voice2'])$(id).disabled=on;if(!on)syncGenre()}
 async function runCloud(statusId,message,action,onSuccess){
  const controller=new AbortController();cloudTask=controller;setCloudBusy(true,message);status(statusId,message);
  let result,ok=false;
@@ -140,7 +149,7 @@ $('source-record-stop').addEventListener('click',()=>{if(sourceRecorder?.state==
 $('transcribe').addEventListener('click',()=>{if(!sourceBlob||!hasCloud())return;if(state.source.trim()&&!confirm('سيحل النص المفرّغ محل نص المصدر الحالي. متابعة؟'))return;const audio=sourceBlob;runCloud('transcribe-status','جارٍ تفريغ التسجيل عبر Gemini…',(key,signal)=>gemini.transcribe(audio,key,signal),result=>{state.source=result;sync();persist();status('transcribe-status','تم التفريغ. راجع النص أدناه ثم انتقل للإعداد.','ok');$('source-text').scrollIntoView({block:'center',behavior:'smooth'})})});
 $('generate-ai').addEventListener('click',()=>{if(!state.source.trim()){go('source');return}if(!hasCloud())return;if(state.draft.trim()&&!confirm('سيحل النص الجديد محل المسودة الحالية. متابعة؟'))return;if(!state.title.trim())state.title=splitSentences(state.source)[0]?.slice(0,72)||'حلقة جديدة';const snapshot={...state};runCloud('ai-draft-status','جارٍ تأليف الحلقة عبر Gemini…',(key,signal)=>gemini.writeEpisode(snapshot,key,signal),result=>{state.draft=result;sync();persist();status('ai-draft-status','تم تأليف الحلقة.','ok');go('editor');status('edit-status','تم إنشاء مسودة Gemini. راجعها قبل إنتاج الصوت.','ok')})});
 function refreshAiAudio(){const duo=state.format==='duo'||gemini?.parseTurns(state.draft).some(t=>t.speaker===2);$('cloud-voice2-wrap').hidden=!duo;$('production-heading').textContent='إنتاج '+genreName(state.genre);$('cloud-studio-mode').textContent=duo?'صوتان طبيعيان · MP3 / WAV':'صوت طبيعي · MP3 / WAV';const visible=!!aiAudio&&aiAudioScript===state.draft;$('ai-audio-result').hidden=!visible;if(visible){status('ai-audio-status','الحلقة الصوتية جاهزة، نزّلها للحفاظ عليها.','ok')}else if(aiAudio){status('ai-audio-status','غيّرت نص الحلقة. ولّد الصوت مجددًا ليطابق المسودة الحالية.')}else status('ai-audio-status','')}
-$('generate-audio').addEventListener('click',()=>{if(!hasCloud())return;const script=state.draft,title=safeTitle(),options={duo:state.format==='duo',voice1:$('cloud-voice1').value,voice2:$('cloud-voice2').value,tone:state.tone,genre:state.genre,delivery:state.delivery};if(aiAudio&&aiAudioScript===script&&!confirm('توليد نسخة صوتية جديدة؟ هذا يستخدم طلبًا إضافيًا من حصتك.'))return;stopSpeech();$('record-audio').pause();$('ai-audio-player').pause();runCloud('ai-audio-status','جارٍ إنتاج التسجيل الصوتي… قد يستغرق عدة دقائق.',(key,signal)=>gemini.produce(script,options,key,signal),blob=>{if(aiAudioUrl)URL.revokeObjectURL(aiAudioUrl);resetMp3();status('archive-status','');aiAudio=blob;aiAudioScript=script;aiAudioTitle=title;aiAudioUrl=URL.createObjectURL(blob);$('ai-audio-player').src=aiAudioUrl;refreshAiAudio()})});
+$('generate-audio').addEventListener('click',()=>{if(!hasCloud())return;const script=state.draft,title=safeTitle(),options={duo:state.format==='duo',voice1:$('cloud-voice1').value,voice2:$('cloud-voice2').value,tone:state.tone,genre:state.genre,delivery:state.delivery};if(aiAudio&&aiAudioScript===script&&!confirm('توليد نسخة صوتية جديدة؟ هذا يستخدم طلبًا إضافيًا من حصتك.'))return;stopSpeech();$('record-audio').pause();$('ai-audio-player').pause();runCloud('ai-audio-status','جارٍ إنتاج التسجيل الصوتي… قد يستغرق عدة دقائق.',(key,signal)=>gemini.produce(script,options,key,signal),blob=>{if(aiAudioUrl)URL.revokeObjectURL(aiAudioUrl);resetMp3();status('archive-status','');aiAudio=blob;measureWav(blob);aiAudioScript=script;aiAudioTitle=title;aiAudioUrl=URL.createObjectURL(blob);$('ai-audio-player').src=aiAudioUrl;refreshAiAudio()})});
 let snippetBlob=null,snippetUrl='',snippetText='',snippetTitle='';
 $('generate-snippet').addEventListener('click',()=>{
  const editor=$('draft'),script=editor.value.slice(editor.selectionStart,editor.selectionEnd).trim();
@@ -237,7 +246,35 @@ $('archive-audio').addEventListener('click',async()=>{
  finally{b.disabled=false}
 });
 $('record-to-source').addEventListener('click',()=>{if(!recordBlob||recording()||cloudTask)return;if(sourceBlob&&!confirm('استخدام هذا التسجيل بدل صوت المصدر الحالي؟'))return;if(loadSourceAudio(recordBlob)){go('source');toast('التسجيل جاهز. اضغط تفريغ الصوت إلى نص.')}});
-$('ai-audio-player').addEventListener('play',()=>{stopSpeech();$('record-audio').pause();$('snippet-player').pause();$('ai-wave').classList.add('playing')});for(const event of ['pause','ended','emptied'])$('ai-audio-player').addEventListener(event,()=>$('ai-wave').classList.remove('playing'));
+// Sample the generated WAV directly, without rerouting or touching playback audio.
+let measuredWave=null,waveFrame=0,waveVersion=0;
+async function measureWav(blob){
+ const version=++waveVersion;measuredWave=null;
+ try{
+  const v=new DataView(await blob.arrayBuffer());if(version!==waveVersion||v.byteLength<44)return;
+  if(v.getUint32(0)!==0x52494646||v.getUint32(8)!==0x57415645)return;
+  let rate=0,channels=0,bits=0,codec=0,start=0,size=0;
+  for(let i=12;i+8<=v.byteLength;){const tag=v.getUint32(i),n=v.getUint32(i+4,true),off=i+8;if(n>v.byteLength-off)break;if(tag===0x666d7420&&n>=16){codec=v.getUint16(off,true);channels=v.getUint16(off+2,true);rate=v.getUint32(off+4,true);bits=v.getUint16(off+14,true)}if(tag===0x64617461){start=off;size=n;break}i=off+n+(n%2)}
+  if(codec!==1||bits!==16||channels<1||channels>8||rate<8000||rate>96000||!start||!size)return;
+  const frames=Math.floor(size/(channels*2)),fps=25,step=Math.max(1,Math.round(rate/fps)),peaks=new Float32Array(Math.ceil(frames/step));
+  for(let k=0;k<peaks.length;k++){let energy=0,n=0;const from=k*step,to=Math.min(frames,from+step),stride=Math.max(1,Math.floor((to-from)/96));for(let i=from;i<to;i+=stride){const amp=v.getInt16(start+i*channels*2,true)/32768;energy+=amp*amp;n++}peaks[k]=Math.min(1,Math.sqrt(energy/Math.max(1,n))*3.6)}
+  if(version===waveVersion)measuredWave={peaks,fps};
+ }catch(_){} // Unsupported WAV is still playable; use the ordinary animation.
+}
+function stopMeasuredWave(){
+ cancelAnimationFrame(waveFrame);waveFrame=0;document.body.dataset.voiceActive='false';document.body.style.removeProperty('--audio-energy');$('ai-wave').classList.remove('playing','measured');
+ for(const bar of $('ai-wave').children)bar.style.removeProperty('--level')
+}
+function tickMeasuredWave(){
+ const player=$('ai-audio-player'),wave=$('ai-wave');if(player.paused||player.ended){stopMeasuredWave();return}
+ const reading=measuredWave;document.body.dataset.voiceActive='true';
+ if(reading){wave.classList.add('measured');const at=Math.floor(player.currentTime*reading.fps),level=reading.peaks[at]||0;document.body.style.setProperty('--audio-energy',level);
+  [...wave.children].forEach((bar,i)=>{const value=reading.peaks[Math.max(0,at-2+i)]||0;bar.style.setProperty('--level',String(.18+.82*value))});
+ }else wave.classList.remove('measured');
+ waveFrame=requestAnimationFrame(tickMeasuredWave)
+}
+$('ai-audio-player').addEventListener('play',()=>{stopSpeech();$('record-audio').pause();$('snippet-player').pause();$('ai-wave').classList.add('playing');cancelAnimationFrame(waveFrame);tickMeasuredWave()});
+for(const event of ['pause','ended','emptied'])$('ai-audio-player').addEventListener(event,stopMeasuredWave);
 $('record-audio').addEventListener('play',()=>{$('ai-audio-player').pause();stopSpeech()});$('snippet-player').addEventListener('play',()=>{$('ai-audio-player').pause();$('record-audio').pause();stopSpeech()});
 
 sync();renderLists();go(location.hash.slice(1)||'home',true);
