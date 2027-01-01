@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
 const $=id=>document.getElementById(id), $$=s=>Array.from(document.querySelectorAll(s)), KEY='saeed-podcast-studio-v16', LIB='saeed-podcast-library-v16';
-const MAX=600000, blank=()=>({id:'',source:'',title:'',format:'solo',length:'medium',tone:'gulf',draft:''});
+const MAX=600000, blank=()=>({id:'',source:'',title:'',format:'solo',length:'medium',tone:'gulf',genre:'podcast',intent:'source',delivery:'natural',draft:''});
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 let state={...blank(),...read(KEY,{})}, library=read(LIB,[]);if(!Array.isArray(library))library=[];
 let screen='home', timer, storageWarned=false, fileEpoch=0, busy=false;
@@ -16,11 +16,20 @@ function fmt(n){return new Intl.NumberFormat('ar').format(n)}
 function safeTitle(){return (state.title.trim()||'حلقة جديدة').slice(0,120)}
 function sourceCount(){$('source-count').textContent=fmt(words(state.source))+' كلمة'}
 function editorCount(){let n=words(state.draft);$('word-count').textContent=fmt(n)+' كلمة';$('duration-count').textContent=(n?fmt(Math.max(1,Math.round(n/125))):'0')+' دقيقة تقريبًا'}
-function sync(){ $('source-text').value=state.source;$('episode-title').value=state.title;$('draft-title').value=state.title;$('draft').value=state.draft;for(const key of ['format','length','tone']){for(const input of $$('input[name="'+key+'"]'))input.checked=input.value===state[key]}sourceCount();editorCount();$('resume').hidden=!(state.source.trim()||state.draft.trim());}
-function renderList(target,items,canDelete){const root=$(target);root.replaceChildren();if(!items.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد حلقات محفوظة بعد.';root.append(empty);return}for(const episode of items){const el=document.createElement('div');el.className='episode';const info=document.createElement('div'),title=document.createElement('b'),meta=document.createElement('small');title.textContent=episode.title||'حلقة بدون عنوان';meta.textContent=fmt(words(episode.draft||''))+' كلمة · '+new Date(episode.updated).toLocaleDateString('ar');info.append(title,meta);const actions=document.createElement('div');actions.className='episode-actions';let open=document.createElement('button');open.textContent='فتح';open.addEventListener('click',()=>{if(recording()||sourceRecording()||cloudTask){toast('أوقف التسجيل أو المعالجة أولًا.');return}if(state.id!==episode.id&&state.draft&&state.draft!==library.find(x=>x.id===state.id)?.draft&&!confirm('توجد مسودة حالية غير محفوظة في المكتبة. فتح الحلقة المحفوظة؟'))return;state={...blank(),...episode};sync();persist();go('editor')});actions.append(open);if(canDelete){const del=document.createElement('button');del.className='delete';del.textContent='حذف';del.addEventListener('click',()=>{if(!confirm('حذف هذه الحلقة من المكتبة؟'))return;const next=library.filter(x=>x.id!==episode.id);if(put(LIB,next)){library=next;if(state.id===episode.id){state.id='';persist()}renderLists();toast('حُذفت الحلقة من المكتبة.')}});actions.append(del)}el.append(info,actions);root.append(el)}}
-function renderLists(){const sorted=[...library].sort((a,b)=>b.updated-a.updated);renderList('recent',sorted.slice(0,3),false);renderList('library-list',sorted,true)}
+function sync(){ $('source-text').value=state.source;$('episode-title').value=state.title;$('draft-title').value=state.title;$('draft').value=state.draft;for(const key of ['format','length','tone','genre','intent','delivery']){for(const input of $$('input[name="'+key+'"]'))input.checked=input.value===state[key]}sourceCount();editorCount();syncGenre();$('resume').hidden=!(state.source.trim()||state.draft.trim());}
+const genreNames={podcast:'بودكاست',story:'قصة',poem:'قصيدة',shila:'شيلة إلقائية',lecture:'محاضرة',news:'نشرة إخبارية',ad:'إعلان',debate:'مناظرة'};
+function genreName(genre){return genreNames[genre]||genreNames.podcast}
+function syncGenre(){
+ const isPodcast=state.genre==='podcast';
+ $('generate').textContent=isPodcast?'إنشاء مسودة محلية بدون إنترنت':'استخدام النص الأصلي دون تأليف';
+ $('local-mode-hint').textContent=isPodcast?'الصياغة المحلية تنظّم المصدر فقط، لا تولّد معلومات جديدة ولا تغيّر لهجته.':'التحويل الإبداعي يحتاج Gemini. يمكنك أيضًا نقل النص الأصلي كما هو دون إنترنت.';
+ const creative=$$('input[name="intent"]').find(x=>x.value==='creative');creative.disabled=state.genre==='news'||!!cloudTask;
+ if(state.genre==='news'&&state.intent==='creative'){state.intent='source';$$('input[name="intent"]').forEach(x=>x.checked=x.value==='source')}
+}
+function renderList(target,items,canDelete){const root=$(target);root.replaceChildren();if(!items.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد حلقات محفوظة بعد.';root.append(empty);return}for(const episode of items){const el=document.createElement('div');el.className='episode';const info=document.createElement('div'),title=document.createElement('b'),meta=document.createElement('small');title.textContent=episode.title||'حلقة بدون عنوان';meta.textContent=genreName(episode.genre)+' · '+fmt(words(episode.draft||''))+' كلمة · '+new Date(episode.updated).toLocaleDateString('ar');info.append(title,meta);const actions=document.createElement('div');actions.className='episode-actions';let open=document.createElement('button');open.textContent='فتح';open.addEventListener('click',()=>{if(recording()||sourceRecording()||cloudTask){toast('أوقف التسجيل أو المعالجة أولًا.');return}if(state.id!==episode.id&&state.draft&&state.draft!==library.find(x=>x.id===state.id)?.draft&&!confirm('توجد مسودة حالية غير محفوظة في المكتبة. فتح الحلقة المحفوظة؟'))return;state={...blank(),...episode};sync();persist();go('editor')});actions.append(open);if(canDelete){const del=document.createElement('button');del.className='delete';del.textContent='حذف';del.addEventListener('click',()=>{if(!confirm('حذف هذه الحلقة من المكتبة؟'))return;const next=library.filter(x=>x.id!==episode.id);if(put(LIB,next)){library=next;if(state.id===episode.id){state.id='';persist()}renderLists();toast('حُذفت الحلقة من المكتبة.')}});actions.append(del)}el.append(info,actions);root.append(el)}}
+function renderLists(){const sorted=[...library].sort((a,b)=>b.updated-a.updated);renderList('recent',sorted.slice(0,3),false);renderList('library-list',sorted,true);if(screen==='library')renderAudioLibrary()}
 function validScreen(name){if(!['home','source','setup','editor','studio','library'].includes(name))return 'home';if((name==='editor'||name==='studio')&&!state.draft.trim())return state.source.trim()?'setup':'source';if(name==='setup'&&!state.source.trim())return 'source';return name}
-function show(name){name=validScreen(name);if(screen==='studio'&&name!=='studio'){stopSpeech();$('ai-audio-player').pause();$('record-audio').pause()}if(screen==='source'&&name!=='source')$('source-audio-player').pause();screen=name;$$('.screen').forEach(el=>el.hidden=el.id!==name);$$('.bottom-nav button').forEach(b=>{const active=b.dataset.go===name||(b.dataset.go==='source'&&['setup','editor','studio'].includes(name));b.classList.toggle('selected',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});if(name==='home'||name==='library'){renderLists();$('resume').hidden=!(state.source.trim()||state.draft.trim())}if(name==='studio'){prepareStudio();refreshAiAudio()}if(name==='setup')$('episode-title').value=state.title;window.scrollTo({top:0,behavior:'instant'})}
+function show(name){name=validScreen(name);if(screen==='studio'&&name!=='studio'){stopSpeech();$('ai-audio-player').pause();$('record-audio').pause()}if(screen==='source'&&name!=='source')$('source-audio-player').pause();if(screen==='editor'&&name!=='editor')$('snippet-player').pause();if(screen==='library'&&name!=='library')stopArchivePlayer();screen=name;$$('.screen').forEach(el=>el.hidden=el.id!==name);$$('.bottom-nav button').forEach(b=>{const active=b.dataset.go===name||(b.dataset.go==='source'&&['setup','editor','studio'].includes(name));b.classList.toggle('selected',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});if(name==='home'||name==='library'){renderLists();$('resume').hidden=!(state.source.trim()||state.draft.trim())}if(name==='studio'){prepareStudio();refreshAiAudio()}if(name==='setup')$('episode-title').value=state.title;window.scrollTo({top:0,behavior:'instant'})}
 function go(name,replace=false){if(name!==screen&&(cloudTask||sourceRecording())){toast('أوقف التسجيل أو انتظر انتهاء المعالجة أولًا.');return}if(screen==='studio'&&name!=='studio'&&recording()){toast('أوقف التسجيل قبل مغادرة الاستوديو.');return}name=validScreen(name);persist();if(location.hash!=='#'+name){history[replace?'replaceState':'pushState'](null,'','#'+name)}show(name)}
 window.addEventListener('popstate',()=>{if(cloudTask||sourceRecording()){history.pushState(null,'','#'+screen);toast('أوقف التسجيل أو المعالجة أولًا.');return}if(recording()&&screen==='studio'&&location.hash!=='#studio'){history.pushState(null,'','#studio');toast('أوقف التسجيل قبل مغادرة الاستوديو.');return}show(location.hash.slice(1))});
 $$('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
@@ -31,13 +40,13 @@ $('source-text').addEventListener('input',e=>{state.source=e.target.value;source
 $('episode-title').addEventListener('input',e=>{state.title=e.target.value;changed()});
 $('draft-title').addEventListener('input',e=>{state.title=e.target.value;changed()});
 $('draft').addEventListener('input',e=>{state.draft=e.target.value;editorCount();changed()});
-$$('input[type=radio]').forEach(e=>e.addEventListener('change',()=>{if(e.checked){state[e.name]=e.value;changed()}}));
+$$('input[type=radio]').forEach(e=>e.addEventListener('change',()=>{if(e.checked){state[e.name]=e.value;if(e.name==='genre'){if(e.value==='debate')state.format='duo';else if(['poem','shila','news','ad','lecture'].includes(e.value))state.format='solo';$$('input[name=format]').forEach(x=>x.checked=x.value===state.format);syncGenre()}changed()}}));
 $('source-next').addEventListener('click',()=>{if(cloudTask||sourceRecording()){toast('انتظر انتهاء معالجة التسجيل.');return}if(busy){status('source-error','انتظر انتهاء قراءة الملف.','error');return}if(!state.source.trim()){status('source-error','أضف نصًا أولًا.','error');return}go('setup')});
 function download(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 function filename(s){return s.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').trim().slice(0,100)||'podcast'}
 function splitSentences(source){return source.replace(/\r/g,'').replace(/^\s*#{1,6}\s*/gm,'').replace(/^\s*[-*•]\s+/gm,'').split(/\n+|(?<=[.!؟?؛])\s+/u).map(x=>x.trim()).filter(Boolean)}
 function draftFromSource(){const source=state.source.trim(), chunks=splitSentences(source), limit={short:5,medium:12,long:24}[state.length]||12;let picked=chunks;if(chunks.length>limit){const freq=new Map();for(const w of source.toLowerCase().match(/[\p{L}]{4,}/gu)||[])freq.set(w,(freq.get(w)||0)+1);const scored=chunks.map((t,i)=>({t,i,score:(t.toLowerCase().match(/[\p{L}]{4,}/gu)||[]).reduce((a,w)=>a+Math.min(10,freq.get(w)||0),0)/Math.sqrt(Math.max(1,words(t)))}));const chosen=new Set([0]);scored.sort((a,b)=>b.score-a.score).forEach(x=>{if(chosen.size<limit)chosen.add(x.i)});picked=chunks.filter((_,i)=>chosen.has(i))}const gulf=state.tone==='gulf', intro=gulf?'يا هلا وسهلا، حيّاكم الله. اليوم حلقتنا عن «'+safeTitle()+'».':'مرحبًا بكم. نتناول في هذه الحلقة موضوع «'+safeTitle()+'».', outro=gulf?'وبكذا نكون وصلنا لنهاية حلقتنا. يعطيكم العافية على الاستماع.':'إلى هنا نصل إلى ختام حلقتنا. شكرًا لكم على الاستماع.';const speaker=(s,n)=>state.format==='duo'?'المقدّم '+n+': '+s:s;return [speaker(intro,1),...picked.map((t,i)=>speaker(t,i%2+1)),speaker(outro,2)].join('\n\n')}
-$('generate').addEventListener('click',()=>{if(cloudTask)return;if(!state.source.trim()){go('source');return}if(!state.title.trim()){state.title=splitSentences(state.source)[0]?.slice(0,72)||'حلقة جديدة'}if(state.draft.trim()&&!confirm('ستُستبدل المسودة الحالية. هل تتابع؟'))return;state.draft=draftFromSource();sync();go('editor')});
+$('generate').addEventListener('click',()=>{if(cloudTask)return;if(!state.source.trim()){go('source');return}if(!state.title.trim()){state.title=splitSentences(state.source)[0]?.slice(0,72)||'حلقة جديدة'}if(state.draft.trim()&&!confirm('ستُستبدل المسودة الحالية. هل تتابع؟'))return;state.draft=state.genre==='podcast'?draftFromSource():state.source.trim();if(state.genre!=='podcast'){state.format=/^المقد[ّ]?م\s*[2٢]\s*:/mu.test(state.draft)?'duo':'solo'}sync();go('editor')});
 $('save').addEventListener('click',()=>{if(!state.draft.trim()){status('edit-status','لا يوجد نص للحفظ.','error');return}const id=state.id||globalThis.crypto?.randomUUID?.()||Date.now().toString(36), item={...state,id,title:safeTitle(),updated:Date.now()};const next=[item,...library.filter(x=>x.id!==id)];if(put(LIB,next)){library=next;state.id=id;state.title=item.title;persist();renderLists();status('edit-status','تم حفظ الحلقة في المكتبة المحلية.','ok')}else status('edit-status','تعذر الحفظ. نزّل النص لحمايته.','error')});
 $('download-text').addEventListener('click',()=>{if(!state.draft.trim()){status('edit-status','أضف نصًا قبل التنزيل.','error');return}download(new Blob(['\ufeff'+safeTitle()+'\n\n'+state.draft],{type:'text/plain;charset=utf-8'}),filename(safeTitle())+'.txt');status('edit-status','تم تجهيز ملف النص.','ok')});
 $('studio-next').addEventListener('click',()=>{if(!state.draft.trim()){status('edit-status','أضف نصًا قبل الانتقال.','error');return}go('studio')});
@@ -100,7 +109,7 @@ $('disconnect-cloud').addEventListener('click',()=>{
 });
 restoreLocalGemini();setCloudLabel();
 function hasCloud(){if(cloudTask){toast('يوجد طلب قيد المعالجة.');return false}if(!gemini){toast('لم يتم تحميل موصل Gemini. حدّث التطبيق.');return false}if(!cloudKey){showCloud();return false}if(recording()||sourceRecording()){toast('أوقف التسجيل أولًا.');return false}if(navigator.onLine===false){toast('Gemini يحتاج إلى الإنترنت.');return false}return true}
-function setCloudBusy(on,message){$('cloud-work').hidden=!on;$('cloud-work-message').textContent=message||'';for(const id of ['generate-ai','generate','generate-audio','source-record','source-audio-file','record-to-source','record','source-next','file']){const el=$(id);if(on){el.dataset.cloudDisabled=String(el.disabled);el.disabled=true}else if(el.dataset.cloudDisabled!==undefined){el.disabled=el.dataset.cloudDisabled==='true';delete el.dataset.cloudDisabled}}$('transcribe').disabled=on||!sourceBlob||sourceRecording();$('source-text').readOnly=on;$('episode-title').readOnly=on;$('draft').readOnly=on;$('draft-title').readOnly=on;for(const e of $$('input[type=radio]'))e.disabled=on;for(const id of ['cloud-voice1','cloud-voice2'])$(id).disabled=on}
+function setCloudBusy(on,message){$('cloud-work').hidden=!on;$('cloud-work-message').textContent=message||'';for(const id of ['generate-ai','generate','generate-audio','generate-snippet','source-record','source-audio-file','record-to-source','record','source-next','file']){const el=$(id);if(on){el.dataset.cloudDisabled=String(el.disabled);el.disabled=true}else if(el.dataset.cloudDisabled!==undefined){el.disabled=el.dataset.cloudDisabled==='true';delete el.dataset.cloudDisabled}}$('transcribe').disabled=on||!sourceBlob||sourceRecording();$('source-text').readOnly=on;$('episode-title').readOnly=on;$('draft').readOnly=on;$('draft-title').readOnly=on;for(const e of $$('input[type=radio]'))e.disabled=on;for(const id of ['cloud-voice1','cloud-voice2'])$(id).disabled=on;if(!on)syncGenre()}
 async function runCloud(statusId,message,action,onSuccess){
  const controller=new AbortController();cloudTask=controller;setCloudBusy(true,message);status(statusId,message);
  let result,ok=false;
@@ -130,8 +139,27 @@ $('source-record').addEventListener('click',async()=>{
 $('source-record-stop').addEventListener('click',()=>{if(sourceRecorder?.state==='recording'){sourcePending=true;sourceRecorder.stop();$('source-record-stop').disabled=true;status('source-audio-status','جارٍ تجهيز التسجيل…')}});
 $('transcribe').addEventListener('click',()=>{if(!sourceBlob||!hasCloud())return;if(state.source.trim()&&!confirm('سيحل النص المفرّغ محل نص المصدر الحالي. متابعة؟'))return;const audio=sourceBlob;runCloud('transcribe-status','جارٍ تفريغ التسجيل عبر Gemini…',(key,signal)=>gemini.transcribe(audio,key,signal),result=>{state.source=result;sync();persist();status('transcribe-status','تم التفريغ. راجع النص أدناه ثم انتقل للإعداد.','ok');$('source-text').scrollIntoView({block:'center',behavior:'smooth'})})});
 $('generate-ai').addEventListener('click',()=>{if(!state.source.trim()){go('source');return}if(!hasCloud())return;if(state.draft.trim()&&!confirm('سيحل النص الجديد محل المسودة الحالية. متابعة؟'))return;if(!state.title.trim())state.title=splitSentences(state.source)[0]?.slice(0,72)||'حلقة جديدة';const snapshot={...state};runCloud('ai-draft-status','جارٍ تأليف الحلقة عبر Gemini…',(key,signal)=>gemini.writeEpisode(snapshot,key,signal),result=>{state.draft=result;sync();persist();status('ai-draft-status','تم تأليف الحلقة.','ok');go('editor');status('edit-status','تم إنشاء مسودة Gemini. راجعها قبل إنتاج الصوت.','ok')})});
-function refreshAiAudio(){const duo=state.format==='duo'||gemini?.parseTurns(state.draft).some(t=>t.speaker===2);$('cloud-voice2-wrap').hidden=!duo;$('cloud-studio-mode').textContent=duo?'صوتان طبيعيان · MP3 / WAV':'صوت طبيعي · MP3 / WAV';const visible=!!aiAudio&&aiAudioScript===state.draft;$('ai-audio-result').hidden=!visible;if(visible){status('ai-audio-status','الحلقة الصوتية جاهزة، نزّلها للحفاظ عليها.','ok')}else if(aiAudio){status('ai-audio-status','غيّرت نص الحلقة. ولّد الصوت مجددًا ليطابق المسودة الحالية.')}else status('ai-audio-status','')}
-$('generate-audio').addEventListener('click',()=>{if(!hasCloud())return;const script=state.draft,title=safeTitle(),options={duo:state.format==='duo',voice1:$('cloud-voice1').value,voice2:$('cloud-voice2').value,tone:state.tone};if(aiAudio&&aiAudioScript===script&&!confirm('توليد نسخة صوتية جديدة؟ هذا يستخدم طلبًا إضافيًا من حصتك.'))return;stopSpeech();$('record-audio').pause();$('ai-audio-player').pause();runCloud('ai-audio-status','جارٍ إنتاج البودكاست الصوتي… قد يستغرق عدة دقائق.',(key,signal)=>gemini.produce(script,options,key,signal),blob=>{if(aiAudioUrl)URL.revokeObjectURL(aiAudioUrl);resetMp3();aiAudio=blob;aiAudioScript=script;aiAudioTitle=title;aiAudioUrl=URL.createObjectURL(blob);$('ai-audio-player').src=aiAudioUrl;refreshAiAudio()})});
+function refreshAiAudio(){const duo=state.format==='duo'||gemini?.parseTurns(state.draft).some(t=>t.speaker===2);$('cloud-voice2-wrap').hidden=!duo;$('production-heading').textContent='إنتاج '+genreName(state.genre);$('cloud-studio-mode').textContent=duo?'صوتان طبيعيان · MP3 / WAV':'صوت طبيعي · MP3 / WAV';const visible=!!aiAudio&&aiAudioScript===state.draft;$('ai-audio-result').hidden=!visible;if(visible){status('ai-audio-status','الحلقة الصوتية جاهزة، نزّلها للحفاظ عليها.','ok')}else if(aiAudio){status('ai-audio-status','غيّرت نص الحلقة. ولّد الصوت مجددًا ليطابق المسودة الحالية.')}else status('ai-audio-status','')}
+$('generate-audio').addEventListener('click',()=>{if(!hasCloud())return;const script=state.draft,title=safeTitle(),options={duo:state.format==='duo',voice1:$('cloud-voice1').value,voice2:$('cloud-voice2').value,tone:state.tone,genre:state.genre,delivery:state.delivery};if(aiAudio&&aiAudioScript===script&&!confirm('توليد نسخة صوتية جديدة؟ هذا يستخدم طلبًا إضافيًا من حصتك.'))return;stopSpeech();$('record-audio').pause();$('ai-audio-player').pause();runCloud('ai-audio-status','جارٍ إنتاج التسجيل الصوتي… قد يستغرق عدة دقائق.',(key,signal)=>gemini.produce(script,options,key,signal),blob=>{if(aiAudioUrl)URL.revokeObjectURL(aiAudioUrl);resetMp3();status('archive-status','');aiAudio=blob;aiAudioScript=script;aiAudioTitle=title;aiAudioUrl=URL.createObjectURL(blob);$('ai-audio-player').src=aiAudioUrl;refreshAiAudio()})});
+let snippetBlob=null,snippetUrl='',snippetText='',snippetTitle='';
+$('generate-snippet').addEventListener('click',()=>{
+ const editor=$('draft'),script=editor.value.slice(editor.selectionStart,editor.selectionEnd).trim();
+ if(!script){status('snippet-status','حدّد الكلمات أو الفقرات التي تريد توليدها داخل محرر النص.','error');return}
+ if(script.length>4000){status('snippet-status','حدّد مقطعًا لا يتجاوز 4 آلاف حرف.','error');return}
+ if(!hasCloud())return;
+ if(snippetBlob&&!confirm('استبدال المقطع التجريبي السابق؟ نزّله أولًا إن كان مهمًا.'))return;
+ const parsed=gemini.parseTurns(script),duo=parsed.some(x=>x.speaker===1)&&parsed.some(x=>x.speaker===2);
+ const before=editor.value.slice(0,editor.selectionStart);const speakers=before.match(/^المقد[ّ]?م\s*[12١٢]\s*:/gmu)||[];
+ const secondOnly=parsed.every(x=>x.speaker===2)||(!/^المقد[ّ]?م\s*[12١٢]\s*:/mu.test(script)&&/[2٢]/.test(speakers.at(-1)||''));
+ const speech=duo?script:parsed.map(x=>x.text).join('\n\n');
+ const options={duo,voice1:$(secondOnly?'cloud-voice2':'cloud-voice1').value,voice2:$('cloud-voice2').value,tone:state.tone,genre:state.genre,delivery:state.delivery};
+ const title=safeTitle();$('snippet-player').pause();
+ runCloud('snippet-status','جارٍ توليد المقطع المحدد…',(key,signal)=>gemini.produce(speech,options,key,signal),blob=>{
+  if(snippetUrl)URL.revokeObjectURL(snippetUrl);snippetBlob=blob;snippetText=script;snippetTitle=title;snippetUrl=URL.createObjectURL(blob);$('snippet-player').src=snippetUrl;$('snippet-result').hidden=false;
+  status('snippet-status','المقطع جاهز. التسجيل الكامل لم يتغير.','ok');
+ });
+});
+$('snippet-download').addEventListener('click',()=>{if(snippetBlob)download(snippetBlob,filename(snippetTitle)+'-excerpt.wav')});
 $('download-ai-audio').addEventListener('click',()=>{if(aiAudio&&aiAudioScript===state.draft)download(aiAudio,filename(aiAudioTitle)+'-podcast.wav')});
 let mp3Worker=null,mp3Timer=null,mp3Cache=null,mp3Source=null;
 function resetMp3(){
@@ -144,7 +172,7 @@ $('download-ai-mp3').addEventListener('click',()=>{
  if(mp3Cache&&mp3Source===source){download(mp3Cache,name);return}
  const fail=()=>{if(mp3Worker)mp3Worker.terminate();mp3Worker=null;clearTimeout(mp3Timer);mp3Timer=null;button.disabled=false;button.textContent='تنزيل MP3';status('mp3-status','تعذر تحويل الصوت إلى MP3 على هذا الجهاز. حاول مرة أخرى أو نزّل WAV.','error')};
  try{
-  mp3Worker=new Worker('./mp3-worker.js?v=19');const job=mp3Worker;
+  mp3Worker=new Worker('./mp3-worker.js?v=20');const job=mp3Worker;
   button.disabled=true;button.textContent='جارٍ التحويل…';status('mp3-status','يتم ضغط الصوت محليًا دون استهلاك حصة Gemini.');
   mp3Timer=setTimeout(()=>{if(mp3Worker===job)fail()},300000);
   job.onerror=()=>{if(mp3Worker===job)fail()};
@@ -163,10 +191,55 @@ $('download-ai-mp3').addEventListener('click',()=>{
  }catch(_){fail()}
 });
 
+let archiveDbPromise=null,archiveUrl='',archiveEpoch=0;
+function archiveDb(){
+ if(!window.indexedDB)return Promise.reject(new Error('متصفحك لا يدعم حفظ التسجيلات محليًا.'));
+ if(!archiveDbPromise)archiveDbPromise=new Promise((resolve,reject)=>{
+  const req=indexedDB.open('saeed-podcast-audio-v1',1);
+  req.onupgradeneeded=()=>req.result.createObjectStore('recordings',{keyPath:'id'});
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(new Error('أغلق النسخ الأخرى من التطبيق.'));
+ }).catch(e=>{archiveDbPromise=null;throw e});
+ return archiveDbPromise;
+}
+async function archiveOp(mode,op){
+ const db=await archiveDb();return new Promise((resolve,reject)=>{
+  const tx=db.transaction('recordings',mode),req=op(tx.objectStore('recordings'));
+  tx.oncomplete=()=>resolve(req.result);tx.onabort=tx.onerror=()=>reject(tx.error||req.error||new Error('تعذر الوصول إلى التخزين.'));
+ });
+}
+function stopArchivePlayer(){const player=$('archive-player');player.pause();player.removeAttribute('src');player.hidden=true;if(archiveUrl)URL.revokeObjectURL(archiveUrl);archiveUrl=''}
+async function renderAudioLibrary(){
+ const epoch=++archiveEpoch,root=$('audio-library');root.textContent='جارٍ قراءة التسجيلات…';
+ try{
+  const items=await archiveOp('readonly',store=>store.getAll());if(epoch!==archiveEpoch||screen!=='library')return;
+  root.replaceChildren();
+  if(!items.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='لا توجد تسجيلات محفوظة بعد.';root.append(empty);return}
+  for(const item of items.sort((a,b)=>b.created-a.created)){
+   const row=document.createElement('div');row.className='episode archive-row';
+   const info=document.createElement('div'),title=document.createElement('b'),meta=document.createElement('small'),actions=document.createElement('div');actions.className='episode-actions';
+   title.textContent=item.title;meta.textContent=genreName(item.genre)+' · '+(item.blob.size/1048576).toFixed(1)+' MB · '+new Date(item.created).toLocaleDateString('ar');info.append(title,meta);
+   const play=document.createElement('button');play.textContent='استماع';play.onclick=()=>{stopArchivePlayer();archiveUrl=URL.createObjectURL(item.blob);const player=$('archive-player');player.src=archiveUrl;player.hidden=false;player.play().catch(()=>{});player.scrollIntoView({block:'nearest'})};
+   const dl=document.createElement('button');dl.textContent='WAV';dl.onclick=()=>download(item.blob,filename(item.title)+'-studio.wav');
+   const del=document.createElement('button');del.className='delete';del.textContent='حذف';del.onclick=async()=>{if(!confirm('حذف التسجيل من مكتبة الجهاز؟'))return;try{await archiveOp('readwrite',store=>store.delete(item.id));stopArchivePlayer();renderAudioLibrary()}catch(e){toast('تعذر حذف التسجيل.')}};
+   actions.append(play,dl,del);row.append(info,actions);root.append(row);
+  }
+ }catch(e){if(epoch===archiveEpoch&&screen==='library')root.textContent='تعذر فتح مكتبة الصوت المحلية. نزّل التسجيلات مباشرة لحفظها.'}
+}
+$('archive-audio').addEventListener('click',async()=>{
+ if(!aiAudio||aiAudioScript!==state.draft)return;
+ const b=$('archive-audio');b.disabled=true;
+ const blob=aiAudio,title=aiAudioTitle,genre=state.genre;
+ try{
+  const id=globalThis.crypto?.randomUUID?.()||Date.now().toString(36);
+  await archiveOp('readwrite',store=>store.put({id,title,genre,created:Date.now(),blob}));
+  status('archive-status','تم حفظ نسخة من التسجيل على هذا الجهاز.','ok');
+ }catch(e){status('archive-status','تعذر الحفظ المحلي؛ قد تكون مساحة الجهاز غير كافية. نزّل التسجيل مباشرة.','error')}
+ finally{b.disabled=false}
+});
 $('record-to-source').addEventListener('click',()=>{if(!recordBlob||recording()||cloudTask)return;if(sourceBlob&&!confirm('استخدام هذا التسجيل بدل صوت المصدر الحالي؟'))return;if(loadSourceAudio(recordBlob)){go('source');toast('التسجيل جاهز. اضغط تفريغ الصوت إلى نص.')}});
-$('ai-audio-player').addEventListener('play',()=>{stopSpeech();$('record-audio').pause()});
-$('record-audio').addEventListener('play',()=>{$('ai-audio-player').pause();stopSpeech()});
+$('ai-audio-player').addEventListener('play',()=>{stopSpeech();$('record-audio').pause();$('snippet-player').pause();$('ai-wave').classList.add('playing')});for(const event of ['pause','ended','emptied'])$('ai-audio-player').addEventListener(event,()=>$('ai-wave').classList.remove('playing'));
+$('record-audio').addEventListener('play',()=>{$('ai-audio-player').pause();stopSpeech()});$('snippet-player').addEventListener('play',()=>{$('ai-audio-player').pause();$('record-audio').pause();stopSpeech()});
 
 sync();renderLists();go(location.hash.slice(1)||'home',true);
-if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offline-state').textContent='جاهز دون إنترنت · V19'}).catch(()=>{$('offline-state').textContent='التخزين دون إنترنت غير متاح · V19'})}
+if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offline-state').textContent='جاهز دون إنترنت · V20'}).catch(()=>{$('offline-state').textContent='التخزين دون إنترنت غير متاح · V20'})}
 })();
