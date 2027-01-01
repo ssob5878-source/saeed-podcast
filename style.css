@@ -29,3 +29,10 @@ body[data-cloud-active="true"] .brand-mark{animation:logo-pulse 1.4s ease-in-out
 @media(max-width:600px){.hero{padding:13px 17px 21px}.hero-art{grid-row:1;height:176px;margin-bottom:0}.hero-wave{width:100%;max-width:440px}.hero-art .orbit{max-width:142px}.hero-art .o2{max-width:122px}.hero-copy{text-align:center}.hero h1{font-size:35px;margin:0 0 9px}.hero-copy>p:not(.eyebrow){margin:0 auto 16px;font-size:13px}.hero-copy .eyebrow{display:none}.home-genres{gap:7px}.genre-tile{min-height:93px;padding:10px 3px;gap:7px;border-radius:14px}.genre-tile svg{width:26px;height:26px}.genre-tile b{font-size:11px;line-height:1.3}.bottom-nav{border-color:#d5b47730}}
 @media(max-width:360px){.home-genres{grid-template-columns:repeat(2,minmax(0,1fr))}.genre-tile{min-height:75px}.hero-art{height:150px}}
 @media(prefers-reduced-motion:reduce){.hero-wave,.signal-halo,.wave-shine,.brand-mark,.live-wave i{animation:none!important;transform:none!important;transition:none!important}}
+
+/* Parent-brand signature under the animated wave. */
+.hero-signature{position:absolute;z-index:3;bottom:12px;inset-inline:0;text-align:center;direction:ltr;font-size:14px;font-weight:650;letter-spacing:6px;line-height:1.5;color:#dfbe80;text-shadow:0 0 14px #d5b47745;animation:signature-glow 6s ease-in-out infinite}
+@keyframes signature-glow{0%,100%{text-shadow:0 0 7px #d5b47725;color:#c8a76c}50%{text-shadow:0 0 17px #e7c98a6b;color:#f0d3a0}}
+@media(max-width:600px){.hero-art{height:191px}.hero-wave{align-self:start;margin-top:11px}.hero-signature{bottom:11px;font-size:12px;letter-spacing:5px}}
+@media(max-width:360px){.hero-art{height:164px}.hero-signature{bottom:8px}}
+@media(prefers-reduced-motion:reduce){.hero-signature{animation:none!important}}

@@ -181,7 +181,7 @@ $('download-ai-mp3').addEventListener('click',()=>{
  if(mp3Cache&&mp3Source===source){download(mp3Cache,name);return}
  const fail=()=>{if(mp3Worker)mp3Worker.terminate();mp3Worker=null;clearTimeout(mp3Timer);mp3Timer=null;button.disabled=false;button.textContent='تنزيل MP3';status('mp3-status','تعذر تحويل الصوت إلى MP3 على هذا الجهاز. حاول مرة أخرى أو نزّل WAV.','error')};
  try{
-  mp3Worker=new Worker('./mp3-worker.js?v=20.1');const job=mp3Worker;
+  mp3Worker=new Worker('./mp3-worker.js?v=20.2');const job=mp3Worker;
   button.disabled=true;button.textContent='جارٍ التحويل…';status('mp3-status','يتم ضغط الصوت محليًا دون استهلاك حصة Gemini.');
   mp3Timer=setTimeout(()=>{if(mp3Worker===job)fail()},300000);
   job.onerror=()=>{if(mp3Worker===job)fail()};
@@ -278,5 +278,5 @@ for(const event of ['pause','ended','emptied'])$('ai-audio-player').addEventList
 $('record-audio').addEventListener('play',()=>{$('ai-audio-player').pause();stopSpeech()});$('snippet-player').addEventListener('play',()=>{$('ai-audio-player').pause();$('record-audio').pause();stopSpeech()});
 
 sync();renderLists();go(location.hash.slice(1)||'home',true);
-if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offline-state').textContent='جاهز دون إنترنت · V20.1'}).catch(()=>{$('offline-state').textContent='التخزين دون إنترنت غير متاح · V20.1'})}
+if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offline-state').textContent='جاهز دون إنترنت · V20.2'}).catch(()=>{$('offline-state').textContent='التخزين دون إنترنت غير متاح · V20.2'})}
 })();
