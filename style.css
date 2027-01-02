@@ -72,7 +72,7 @@ body.print-transcript{overflow:hidden}
 #print-kind{margin:12px 0 4px;font-size:13px;color:#52616a}
 #print-title{font-size:clamp(22px,4vw,30px);line-height:1.5;margin:0;overflow-wrap:anywhere;text-align:start}
 #print-text{font-size:17px;line-height:1.85;overflow-wrap:anywhere;white-space:pre-wrap}
-#print-text p{margin:0 0 .85em;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start;unicode-bidi:plaintext;orphans:3;widows:3}
+#print-text p{margin:0 0 .85em;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start;unicode-bidi:plaintext;orphans:2;widows:2}
 @media print{
  @page{size:A4 portrait;margin:18mm 17mm}
  html,body.print-transcript{width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;background:white!important;color:#18252c!important;margin:0!important;padding:0!important;color-scheme:light}
@@ -84,6 +84,7 @@ body.print-transcript{overflow:hidden}
  #print-sheet .print-brand{font-size:11pt}
  #print-sheet #print-kind{font-size:11pt}
  #print-sheet #print-title{font-size:22pt}
- #print-sheet #print-text{font-size:14pt;line-height:1.75}
- #print-sheet #print-text p{break-inside:auto}
+ #print-sheet #print-text{font-size:13pt;line-height:1.65}
+ #print-sheet #print-text p{break-inside:auto;margin-bottom:.65em}
 }
+
