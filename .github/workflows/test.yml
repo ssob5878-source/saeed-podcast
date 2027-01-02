@@ -1,0 +1,26 @@
+name: Test SAEED PODCAST
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        run: |
+          node --check ui.js
+          node --check gemini.js
+          node --check sw.js
+          node --check mp3-worker.js
+      - name: Run V20.6 regression tests
+        run: node tests/studio-v20.6.test.cjs
