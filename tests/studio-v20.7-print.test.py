@@ -1,6 +1,6 @@
 from playwright.sync_api import sync_playwright
 import fitz
-import os, shutil, tempfile, threading
+import os, shutil, tempfile, threading, json
 from pathlib import Path
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -20,9 +20,12 @@ with sync_playwright() as p:
  page=c.new_page(); errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base) else r.abort())
+ fixture=json.dumps({'title':'اختبار تنسيق','source':long,'translation':translation,'translationKind':'text','translationResultLang':'en','translationLang':'en','translationBase':long})
+ page.add_init_script("localStorage.setItem('saeed-podcast-studio-v16',"+json.dumps(fixture)+")")
  page.goto(base)
- page.evaluate('''({source,translation})=>localStorage.setItem('saeed-podcast-studio-v16',JSON.stringify({title:'اختبار تنسيق',source,translation,translationKind:'text',translationResultLang:'en',translationLang:'en',translationBase:source}))''',{'source':long,'translation':translation})
- page.reload();page.locator('nav [data-go="source"]').click()
+ page.locator('nav [data-go="source"]').click()
+ assert page.locator('#source-text').input_value()==long, errors
+ assert page.locator('#print-source').is_enabled(), errors
  page.locator('#print-source').click()
  assert page.locator('#print-sheet').is_visible()
  assert page.locator('#print-text p').count()==45
