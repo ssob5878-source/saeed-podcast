@@ -194,11 +194,31 @@ $('translate-source').addEventListener('click',()=>{
  })
 });
 function exportText(text,suffix){if(text?.trim())download(new Blob(['\ufeff'+text],{type:'text/plain;charset=utf-8'}),filename(safeTitle())+'-'+suffix+'.txt')}
-function printText(text,suffix){
- if(!text?.trim())return;$('print-title').textContent=safeTitle()+' · '+suffix;$('print-text').textContent=text;$('print-text').dir='auto';
- document.body.classList.add('print-transcript');$('print-sheet').hidden=false;
- try{window.print()}finally{$('print-sheet').hidden=true;document.body.classList.remove('print-transcript')}
+// Keep the printable snapshot mounted until the user closes its preview.
+let printReturnFocus=null;
+function printText(text,suffix,lang=''){
+ if(!text?.trim())return;
+ const sheet=$('print-sheet'),content=$('print-text'),title=$('print-title');
+ printReturnFocus=document.activeElement;
+ title.textContent=safeTitle();title.dir='auto';
+ const label=Array.from($('translation-lang').options).find(option=>option.value===lang)?.textContent;
+ $('print-kind').textContent=suffix+(label?' · '+label:'');
+ content.lang=label?lang:'ar';content.dir=['ar','ur'].includes(lang)?'rtl':label?'ltr':'auto';
+ // Safe plain text; keep line and paragraph structure, and auto direction per paragraph.
+ const paragraphs=text.trim().replace(/\r\n?/g,'\n').split(/\n[ \t]*\n+/);
+ const fragment=document.createDocumentFragment();
+ for(const value of paragraphs){const p=document.createElement('p');p.dir='auto';p.textContent=value;fragment.append(p)}
+ content.replaceChildren(fragment);
+ $('print-status').textContent='';sheet.hidden=false;document.body.classList.add('print-transcript');document.querySelector('.shell').inert=true;
+ sheet.scrollTop=0;$('print-confirm').focus({preventScroll:true});
 }
+function closePrintPreview(){
+ $('print-sheet').hidden=true;document.body.classList.remove('print-transcript');document.querySelector('.shell').inert=false;
+ printReturnFocus?.focus({preventScroll:true});printReturnFocus=null;
+}
+$('print-close').addEventListener('click',closePrintPreview);
+$('print-confirm').addEventListener('click',()=>{try{window.print()}catch(e){$('print-status').textContent='تعذرت الطباعة. افتح التطبيق في Chrome وحاول مرة أخرى.'}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('print-sheet').hidden){e.preventDefault();closePrintPreview()}});
 function exportCaptions(text,format,translated=false){
  const statusId=translated?'translation-status':'caption-status';
  try{const cues=gemini.parseSrt(text,translated?undefined:state.captionDuration);download(new Blob([gemini.formatCaptions(cues,format)],{type:format==='vtt'?'text/vtt;charset=utf-8':'application/x-subrip;charset=utf-8'}),filename(safeTitle())+(translated?'-translated-'+(state.translationResultLang||''):'-captions')+'.'+format);status(statusId,'تم تجهيز الملف.','ok')}
@@ -207,7 +227,7 @@ function exportCaptions(text,format,translated=false){
 $('export-source').addEventListener('click',()=>exportText(state.source,'transcript'));
 $('print-source').addEventListener('click',()=>printText(state.source,'التفريغ'));
 $('export-translation').addEventListener('click',()=>exportText(state.translation,'translated-'+(state.translationResultLang||'')));
-$('print-translation').addEventListener('click',()=>printText(state.translation,'الترجمة'));
+$('print-translation').addEventListener('click',()=>printText(state.translation,'الترجمة',state.translationResultLang||''));
 for(const format of ['srt','vtt']){
  $('export-'+format).addEventListener('click',()=>exportCaptions(state.captionText,format));
  $('export-translated-'+format).addEventListener('click',()=>exportCaptions(state.translation,format,true))
@@ -248,7 +268,7 @@ $('download-ai-mp3').addEventListener('click',()=>{
  if(mp3Cache&&mp3Source===source){download(mp3Cache,name);return}
  const fail=()=>{if(mp3Worker)mp3Worker.terminate();mp3Worker=null;clearTimeout(mp3Timer);mp3Timer=null;button.disabled=false;button.textContent='تنزيل MP3';status('mp3-status','تعذر تحويل الصوت إلى MP3 على هذا الجهاز. حاول مرة أخرى أو نزّل WAV.','error')};
  try{
-  mp3Worker=new Worker('./mp3-worker.js?v=20.6');const job=mp3Worker;
+  mp3Worker=new Worker('./mp3-worker.js?v=20.7');const job=mp3Worker;
   button.disabled=true;button.textContent='جارٍ التحويل…';status('mp3-status','يتم ضغط الصوت محليًا دون استهلاك حصة Gemini.');
   mp3Timer=setTimeout(()=>{if(mp3Worker===job)fail()},300000);
   job.onerror=()=>{if(mp3Worker===job)fail()};
@@ -376,5 +396,5 @@ $('test-cloud')?.addEventListener('click',async()=>{
  try{await gemini.testKey(key);status('cloud-status','المفتاح صالح ويعمل. اضغط «حفظ المفتاح» للمتابعة.','ok')}catch(e){status('cloud-status',e.message,'error')}
 });
 sync();renderLists();go(location.hash.slice(1)||'home',true);
-if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offline-state').textContent='جاهز دون إنترنت · V20.6'}).catch(()=>{$('offline-state').textContent='التخزين دون إنترنت غير متاح · V20.6'})}
+if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offline-state').textContent='جاهز دون إنترنت · V20.7'}).catch(()=>{$('offline-state').textContent='التخزين دون إنترنت غير متاح · V20.7'})}
 })();

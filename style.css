@@ -59,10 +59,31 @@ html,body{overflow-x:hidden}
 .ready-notice{position:fixed;bottom:max(90px,calc(74px + env(safe-area-inset-bottom)));left:50%;transform:translateX(-50%);width:min(460px,94vw);z-index:12;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border:1px solid #50a99f;background:#153739;color:#f2fcfa;border-radius:14px;box-shadow:0 8px 32px #0008;font-size:13px}
 .ready-notice .secondary{min-height:38px;padding:7px 10px;white-space:nowrap}
 .ready-dismiss{border:0;background:transparent;color:inherit;font-size:23px;padding:0 5px;min-width:30px}
+/* Dedicated print preview — never hide the sheet when window.print() returns. */
+body.print-transcript{overflow:hidden}
+#print-sheet{position:fixed;inset:0;z-index:90;overflow:auto;overscroll-behavior:contain;background:#141b21;color:#111;direction:rtl}
+.print-toolbar{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px max(12px,env(safe-area-inset-right));background:#14252c;color:var(--text);border-bottom:1px solid var(--line)}
+.print-toolbar>div{flex:1 1 180px;min-width:0}
+.print-toolbar small,#print-status{display:block;font-size:12px;color:var(--muted)}
+.print-toolbar .primary,.print-toolbar .secondary{min-height:44px;padding:10px 12px}
+.print-paper{background:#fff;color:#18252c;width:min(100% - 20px,210mm);margin:12px auto 28px;padding:clamp(16px,4vw,18mm);min-height:70vh;box-shadow:0 5px 30px #0004;color-scheme:light}
+.print-report-head{border-bottom:2px solid #a7874c;padding-bottom:12px;margin-bottom:18px;break-inside:avoid;break-after:avoid}
+.print-brand{font-weight:800;font-size:12px;letter-spacing:1.5px;color:#284f57;text-align:start}
+#print-kind{margin:12px 0 4px;font-size:13px;color:#52616a}
+#print-title{font-size:clamp(22px,4vw,30px);line-height:1.5;margin:0;overflow-wrap:anywhere;text-align:start}
+#print-text{font-size:17px;line-height:1.85;overflow-wrap:anywhere;white-space:pre-wrap}
+#print-text p{margin:0 0 .85em;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start;unicode-bidi:plaintext;orphans:3;widows:3}
 @media print{
- body.print-transcript{background:#fff!important;color:#111!important}
+ @page{size:A4 portrait;margin:18mm 17mm}
+ html,body.print-transcript{width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;background:white!important;color:#18252c!important;margin:0!important;padding:0!important;color-scheme:light}
  body.print-transcript>*:not(#print-sheet){display:none!important}
- body.print-transcript #print-sheet{display:block!important;padding:0;color:#111;background:#fff}
- #print-sheet h1{font-size:20pt;color:#111}
- #print-text{font-size:12pt;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+ body.print-transcript #print-sheet{display:block!important;position:static!important;inset:auto!important;overflow:visible!important;width:auto!important;height:auto!important;max-height:none!important;margin:0!important;padding:0!important;background:white!important}
+ #print-sheet .print-toolbar{display:none!important}
+ #print-sheet .print-paper{display:block;width:auto;min-height:0;height:auto;max-height:none;margin:0;padding:0;box-shadow:none;overflow:visible}
+ #print-sheet .print-report-head{padding-bottom:9pt;margin-bottom:14pt}
+ #print-sheet .print-brand{font-size:11pt}
+ #print-sheet #print-kind{font-size:11pt}
+ #print-sheet #print-title{font-size:22pt}
+ #print-sheet #print-text{font-size:14pt;line-height:1.75}
+ #print-sheet #print-text p{break-inside:auto}
 }
