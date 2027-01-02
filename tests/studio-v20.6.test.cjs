@@ -43,6 +43,8 @@ const state={source:'معلومة '.repeat(1300),title:'اختبار',format:'du
   await assert.rejects(()=>api.translateText(input,'en','fake',undefined,{captions:true}),/غيّر النموذج توقيت/);
   responses.push('Bonjour');
   assert.equal(await api.translateText('مرحبًا','fr','fake'), 'Bonjour');
+  assert.match(requests.at(-1).body.contents[0].parts[0].text,/ترجمة سياقية طبيعية/);
+  assert.match(requests.at(-1).body.contents[0].parts[0].text,/راجع الصياغة والنحو والإملاء/);
   const pre=requests.length;
   await assert.rejects(()=>api.translateText('x'.repeat(18001),'en','fake'),/18 ألف/);
   assert.equal(requests.length,pre);

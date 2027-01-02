@@ -24,3 +24,7 @@ jobs:
           node --check mp3-worker.js
       - name: Run V20.6 regression tests
         run: node tests/studio-v20.6.test.cjs
+      - name: Set up browser PDF test
+        run: python3 -m venv .pdf-test-env && .pdf-test-env/bin/pip install playwright pymupdf
+      - name: Verify mobile preview and A4 PDF output
+        run: .pdf-test-env/bin/python tests/studio-v20.7-print.test.py
