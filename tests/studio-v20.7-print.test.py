@@ -31,9 +31,10 @@ with sync_playwright() as p:
  assert page.locator('#print-text p').count()==45
  assert page.locator('#print-text p').first.get_attribute('dir')=='auto'
  assert page.locator('#print-sheet').evaluate('(s)=>s.scrollWidth<=s.clientWidth')
- page.evaluate('window.print=()=>{window.printCalls=(window.printCalls||0)+1}')
- page.locator('#print-confirm').click()
- assert page.evaluate('window.printCalls')==1
+ page.evaluate('''() => { window.printCalls = 0; window.print = () => { window.printCalls += 1; }; }''')
+ page.locator('#print-confirm').tap()
+ page.wait_for_function('window.printCalls >= 1', timeout=5000)
+ assert page.evaluate('window.printCalls')==1, errors
  assert page.locator('#print-sheet').is_visible(), 'preview must survive print return'
  page.pdf(path=ar_path,prefer_css_page_size=True,print_background=True)
  page.locator('#print-close').click()
