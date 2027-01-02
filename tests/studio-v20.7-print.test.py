@@ -20,8 +20,9 @@ with sync_playwright() as p:
  page=c.new_page(); errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base) else r.abort())
- fixture=json.dumps({'title':'اختبار تنسيق','source':long,'translation':translation,'translationKind':'text','translationResultLang':'en','translationLang':'en','translationBase':long})
+ fixture=json.dumps({'title':'اختبار تنسيق','source':long,'translation':translation,'translationKind':'text','translationResultLang':'en','translationLang':'en','translationBase':long,'translationReviewed':{'version':1,'text':translation,'source':long,'kind':'text','lang':'en'}})
  page.add_init_script("localStorage.setItem('saeed-podcast-studio-v16',"+json.dumps(fixture)+")")
+ page.add_init_script("localStorage.setItem('saeed-podcast-gemini-remember-v1',"+json.dumps(json.dumps({'key':'test-key-not-a-real-api-key','free':True,'privacy':True}))+")")
  page.goto(base)
  page.locator('nav [data-go="source"]').click()
  assert page.locator('#source-text').input_value()==long, errors
@@ -47,6 +48,27 @@ with sync_playwright() as p:
  page.locator('#print-close').click()
  assert page.locator('#source-text').input_value()==long
  assert page.locator('#translation-text').input_value()==translation
+ assert page.locator('#print-translation').is_enabled()
+ page.locator('#translation-text').fill(translation+' edit')
+ assert page.locator('#print-translation').is_disabled()
+ assert page.locator('#export-translation').is_disabled()
+ assert page.locator('#review-translation').is_enabled()
+ # Mock the independent review without sending any text or key to Google.
+ reviews=[]
+ def review_route(route):
+  if route.request.method=='OPTIONS':
+   route.fulfill(status=204,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'content-type,x-goog-api-key'});return
+  reviews.append(route.request.post_data_json)
+  result=json.dumps({'approved':True,'translation':translation,'reason':''})
+  route.fulfill(json={'candidates':[{'finishReason':'STOP','content':{'parts':[{'text':result}]}}]},headers={'Access-Control-Allow-Origin':'*'})
+ page.route('https://generativelanguage.googleapis.com/**',review_route)
+ page.locator('#review-translation').click()
+ page.wait_for_function("!document.getElementById('print-translation').disabled")
+ assert len(reviews)==1
+ assert page.locator('#translation-text').input_value()==translation
+ page.locator('#source-text').fill(long+' change')
+ assert page.locator('#review-translation').is_disabled()
+ assert page.locator('#print-translation').is_disabled()
  assert not errors, errors
  b.close()
 for file in [ar_path,en_path]:
@@ -68,3 +90,4 @@ print('PASS: mobile 390px preview, retained after print, RTL multipage A4, LTR t
 
 server.shutdown()
 folder.cleanup()
+

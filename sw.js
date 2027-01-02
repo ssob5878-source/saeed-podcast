@@ -1,5 +1,5 @@
-const CACHE='saeed-podcast-shell-v20.7';
-const CORE=['./','./index.html','./style.css?v=20.7','./ui.js?v=20.7','./gemini.js?v=20.7','./sync.js?v=20.7','./mp3-worker.js?v=20.7','./vendor/lame.min.js','./manifest.webmanifest?v=20.7','./icon.svg?v=20.7','./vendor/hero-wave.webp?v=20.7'];
+const CACHE='saeed-podcast-shell-v20.8';
+const CORE=['./','./index.html','./style.css?v=20.8','./ui.js?v=20.8','./gemini.js?v=20.8','./sync.js?v=20.8','./mp3-worker.js?v=20.8','./vendor/lame.min.js','./manifest.webmanifest?v=20.8','./icon.svg?v=20.8','./vendor/hero-wave.webp?v=20.8'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('saeed-podcast-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
@@ -9,3 +9,4 @@ self.addEventListener('fetch',event=>{
  if(!/\.(?:js|mjs|css|svg|webp|webmanifest)$/.test(url.pathname))return;
  event.respondWith(caches.open(CACHE).then(async cache=>{const found=await cache.match(req);if(found)return found;const response=await fetch(req);if(response.ok)await cache.put(req,response.clone());return response}));
 });
+

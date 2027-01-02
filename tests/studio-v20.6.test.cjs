@@ -37,14 +37,36 @@ const state={source:'معلومة '.repeat(1300),title:'اختبار',format:'du
   const plain=await api.transcribe(new Blob(['audio'],{type:'audio/mpeg'}),'fake');
   assert.equal(plain.text,'المتحدث 1: مرحبًا');assert.equal(plain.captions,'');
   assert.match(requests.at(-1).body.contents[0].parts[0].text,/ميّز المتحدثين/);
-  responses.push(translated);
+  const reviewed=(translation,approved=true,reason='')=>JSON.stringify({approved,translation,reason});
+  responses.push(translated,reviewed(translated));
   assert.equal((await api.translateText(input,'en','fake',undefined,{captions:true})).trim(),translated);
   responses.push(translated.replace('00:00:03,500','00:00:03,000'));
   await assert.rejects(()=>api.translateText(input,'en','fake',undefined,{captions:true}),/غيّر النموذج توقيت/);
-  responses.push('Bonjour');
+  responses.push('Bonjour', reviewed('Bonjour'));
   assert.equal(await api.translateText('مرحبًا','fr','fake'), 'Bonjour');
-  assert.match(requests.at(-1).body.contents[0].parts[0].text,/ترجمة سياقية طبيعية/);
-  assert.match(requests.at(-1).body.contents[0].parts[0].text,/راجع الصياغة والنحو والإملاء/);
+  assert.match(requests.at(-2).body.contents[0].parts[0].text,/ترجمة سياقية طبيعية/);
+  assert.match(requests.at(-2).body.contents[0].parts[0].text,/راجع الصياغة والنحو والإملاء/);
+  assert.match(requests.at(-1).body.contents[0].parts[0].text,/مراجع ترجمة مستقل/);
+  assert.equal(requests.at(-1).body.generationConfig.responseMimeType,'application/json');
+  let reviewStarted=0;
+  responses.push('Have project idea?',reviewed('Do you have a project idea?'));
+  assert.equal(await api.translateText('عندك فكرة مشروع؟','en','fake',undefined,{onReview:()=>reviewStarted++}),'Do you have a project idea?');
+  assert.equal(reviewStarted,1);
+  responses.push('Hello',reviewed('Hello',false,'نقص في النص'));
+  await assert.rejects(()=>api.translateText('مرحبا','en','fake'),/لم تجتز/);
+  responses.push('Hello','not JSON');
+  await assert.rejects(()=>api.translateText('مرحبا','en','fake'),/قابلة للتحقق/);
+  responses.push(translated,reviewed(translated.replace('00:00:03,500','00:00:03,000')));
+  await assert.rejects(()=>api.translateText(input,'en','fake',undefined,{captions:true}),/غيّر النموذج توقيت/);
+  responses.push('First\n\nSecond',reviewed('First'));
+  await assert.rejects(()=>api.translateText('الأول\n\nالثاني','en','fake'),/جميع الفقرات/);
+  responses.push(reviewed('Natural English'));
+  assert.equal(await api.reviewTranslation('إنجليزية طبيعية','Natural-ish English','en','fake'),'Natural English');
+  const abort=new AbortController();
+  responses.push('Hello');const countBeforeAbort=requests.length;
+  await assert.rejects(()=>api.translateText('مرحبا','en','fake',abort.signal,{onReview:()=>{abort.abort()}}),/إلغاء/);
+  assert.equal(requests.length,countBeforeAbort+1);
+
   const pre=requests.length;
   await assert.rejects(()=>api.translateText('x'.repeat(18001),'en','fake'),/18 ألف/);
   assert.equal(requests.length,pre);
@@ -65,3 +87,4 @@ const state={source:'معلومة '.repeat(1300),title:'اختبار',format:'du
   assert.equal(responses.length,0);
   console.log('PASS: caption parsing/validation, VTT, audio/video MIME, transcription, translation/timestamp preservation, podcast role handling, documentation and creative length; '+requests.length+' mocked requests and zero real network calls.');
 })().catch(err=>{console.error(err);process.exitCode=1});
+

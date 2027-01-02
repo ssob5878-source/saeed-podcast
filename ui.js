@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
 const $=id=>document.getElementById(id), $$=s=>Array.from(document.querySelectorAll(s)), KEY='saeed-podcast-studio-v16', LIB='saeed-podcast-library-v16';
-const MAX=600000, blank=()=>({id:'',source:'',title:'',format:'solo',length:'medium',tone:'gulf',genre:'podcast',intent:'source',delivery:'natural',draft:'',captionText:'',captionEnabled:false,captionDuration:null,translation:'',translationLang:'en',translationKind:'text',translationBase:'',translationMode:'text'});
+const MAX=600000, blank=()=>({id:'',source:'',title:'',format:'solo',length:'medium',tone:'gulf',genre:'podcast',intent:'source',delivery:'natural',draft:'',captionText:'',captionEnabled:false,captionDuration:null,translation:'',translationLang:'en',translationKind:'text',translationBase:'',translationMode:'text',translationReviewed:null});
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 let state={...blank(),...read(KEY,{})}, library=read(LIB,[]);if(!Array.isArray(library))library=[];
 let screen='home', timer, storageWarned=false, fileEpoch=0, busy=false;
@@ -162,6 +162,19 @@ $('transcribe').addEventListener('click',()=>{
  })
 });
 function translationInput(kind){return kind==='captions'?state.captionText:state.source}
+function translationApproved(){
+ const proof=state.translationReviewed;
+ return !!(state.translation?.trim()&&proof?.version===1&&proof.text===state.translation&&proof.source===state.translationBase&&proof.kind===state.translationKind&&proof.lang===state.translationResultLang&&state.translationBase===translationInput(state.translationKind));
+}
+function requireReviewedTranslation(){
+ if(!cloudTask&&translationApproved())return true;
+ status('translation-status','لا يمكن التصدير قبل مراجعة الترجمة الحالية بنجاح.','error');return false
+}
+function markReviewed(result,source,kind,lang){
+ state.translation=result;state.translationBase=source;state.translationKind=kind;state.translationResultLang=lang;
+ state.translationReviewed={version:1,text:result,source,kind,lang};
+ hydrateTextTools();persist();status('translation-status','اكتملت المراجعة اللغوية الآلية.','ok');toast('الترجمة جاهزة للتصدير.')
+}
 function hydrateTextTools(){
  $('caption-text').value=state.captionText||'';$('translation-text').value=state.translation||'';$('translation-lang').value=state.translationLang||'en';$('translation-mode').value=state.translationMode||'text';refreshTextTools()
 }
@@ -175,32 +188,47 @@ function refreshTextTools(){
  $('translated-captions').hidden=state.translationKind!=='captions';
  $('export-translation').hidden=state.translationKind==='captions';
  $('print-translation').hidden=state.translationKind==='captions';
- $('translation-note').textContent=state.translation?(state.translationBase!==translationInput(state.translationKind)?'المصدر تغيّر بعد هذه الترجمة؛ هذه النسخة تخص النص السابق.':'راجع الترجمة قبل مشاركتها. '+(state.translationKind==='captions'?'راجع التوقيت أيضًا.':'')):'';
+ const approved=translationApproved(),current=state.translationBase===translationInput(state.translationKind);
+ for(const id of ['export-translation','print-translation','export-translated-srt','export-translated-vtt'])$(id).disabled=busy||!approved;
+ $('review-translation').disabled=busy||approved||!state.translation?.trim()||!current||!state.translationResultLang;
+ $('translation-note').textContent=state.translation?(!current?'المصدر تغيّر. أعد الترجمة قبل التصدير.':approved?'اجتازت المراجعة الآلية؛ يُنصح بمراجعة بشرية للمحتوى الحساس.':'هذه مسودة غير معتمدة. راجعها آليًا قبل التصدير.'):'';
+
 }
 $('caption-text').addEventListener('input',e=>{state.captionText=e.target.value;status('caption-status','');refreshTextTools();changed()});
-$('translation-text').addEventListener('input',e=>{state.translation=e.target.value;changed()});
+$('translation-text').addEventListener('input',e=>{state.translation=e.target.value;state.translationReviewed=null;refreshTextTools();changed()});
 $('translation-lang').addEventListener('change',e=>{state.translationLang=e.target.value;changed()});
 $('translation-mode').addEventListener('change',e=>{state.translationMode=e.target.value;refreshTextTools();changed()});
 $('translate-source').addEventListener('click',()=>{
  const kind=$('translation-mode').value,lang=$('translation-lang').value,source=translationInput(kind);
  if(!source?.trim()||!hasCloud())return;
  if(state.translation&&state.translationBase===source&&state.translationKind===kind&&state.translationResultLang===lang){
-  if(!confirm('الترجمة موجودة. هل تريد استهلاك طلب جديد لإعادة الترجمة؟'))return
- }else if(state.translation&&!confirm('هل تريد استبدال الترجمة السابقة؟ نزّلها إن كانت مهمة.'))return;
+  if(!confirm('الترجمة موجودة. هل تريد إعادة الترجمة والمراجعة بطلبين؟'))return
+ }else if(state.translation&&!confirm('هل تريد استبدال الترجمة السابقة؟ احتفظ بنسخة من النص إن كانت مهمة.'))return;
  if(source.trim().length>18000){status('translation-status','حد الترجمة 18 ألف حرف لكل طلب؛ قسّم المادة.','error');return}
  if(kind==='captions'){try{gemini.parseSrt(source,state.captionDuration)}catch(e){status('translation-status',e.message,'error');return}}
- runCloud('translation-status','جارٍ ترجمة النص…',(key,signal)=>gemini.translateText(source,lang,key,signal,{captions:kind==='captions'}),result=>{
-  state.translation=result;state.translationBase=source;state.translationKind=kind;state.translationResultLang=lang;hydrateTextTools();persist();status('translation-status','الترجمة جاهزة.','ok');toast('الترجمة جاهزة.')
- })
+ runCloud('translation-status','جارٍ ترجمة النص…',(key,signal)=>gemini.translateText(source,lang,key,signal,{captions:kind==='captions',onReview:()=>{status('translation-status','جارٍ تدقيق الترجمة ومطابقتها بالمصدر…');$('cloud-work-message').textContent='جارٍ التدقيق اللغوي…'}}),result=>markReviewed(result,source,kind,lang))
 });
-function exportText(text,suffix){if(text?.trim())download(new Blob(['\ufeff'+text],{type:'text/plain;charset=utf-8'}),filename(safeTitle())+'-'+suffix+'.txt')}
+$('review-translation').addEventListener('click',()=>{
+ const kind=state.translationKind,lang=state.translationResultLang,source=translationInput(kind),draft=state.translation;
+ if(!draft?.trim()||state.translationBase!==source||!lang||translationApproved()||!hasCloud())return;
+ runCloud('translation-status','جارٍ تدقيق الترجمة…',(key,signal)=>gemini.reviewTranslation(source,draft,lang,key,signal,{captions:kind==='captions'}),result=>markReviewed(result,source,kind,lang))
+});
+function exportText(text,suffix){if(text?.trim())download(new Blob(['\ufeff'+text],{type:'text/plain;charset=utf-8'}),filename(documentTitle(text,suffix.startsWith('translated-')?'الترجمة':'التفريغ'))+'-'+suffix+'.txt')}
 // Keep the printable snapshot mounted until the user closes its preview.
 let printReturnFocus=null;
+function documentTitle(text,suffix){
+ const explicit=state.title.trim();
+ if(explicit&&explicit!=='حلقة جديدة')return explicit.slice(0,120);
+ const first=text.trim().split(/\r?\n/)[0]?.trim();
+ // A short standalone opening heading is useful; don't use an arbitrary sentence as a title.
+ if(first&&first.length<=85&&text.trim().includes('\n')&&!/[.!?؟،؛:]$/.test(first)&&words(first)<=12)return first;
+ return suffix==='الترجمة'?'ترجمة النص':'تفريغ النص';
+}
 function printText(text,suffix,lang=''){
  if(!text?.trim())return;
  const sheet=$('print-sheet'),content=$('print-text'),title=$('print-title');
  printReturnFocus=document.activeElement;
- title.textContent=safeTitle();title.dir='auto';
+ title.textContent=documentTitle(text,suffix);title.dir='auto';
  const label=Array.from($('translation-lang').options).find(option=>option.value===lang)?.textContent;
  $('print-kind').textContent=suffix+(label?' · '+label:'');
  content.lang=label?lang:'ar';content.dir=['ar','ur'].includes(lang)?'rtl':label?'ltr':'auto';
@@ -226,11 +254,11 @@ function exportCaptions(text,format,translated=false){
 }
 $('export-source').addEventListener('click',()=>exportText(state.source,'transcript'));
 $('print-source').addEventListener('click',()=>printText(state.source,'التفريغ'));
-$('export-translation').addEventListener('click',()=>exportText(state.translation,'translated-'+(state.translationResultLang||'')));
-$('print-translation').addEventListener('click',()=>printText(state.translation,'الترجمة',state.translationResultLang||''));
+$('export-translation').addEventListener('click',()=>{if(requireReviewedTranslation())exportText(state.translation,'translated-'+(state.translationResultLang||''))});
+$('print-translation').addEventListener('click',()=>{if(requireReviewedTranslation())printText(state.translation,'الترجمة',state.translationResultLang||'')});
 for(const format of ['srt','vtt']){
  $('export-'+format).addEventListener('click',()=>exportCaptions(state.captionText,format));
- $('export-translated-'+format).addEventListener('click',()=>exportCaptions(state.translation,format,true))
+ $('export-translated-'+format).addEventListener('click',()=>{if(requireReviewedTranslation())exportCaptions(state.translation,format,true)})
 }
 $('generate-ai').addEventListener('click',()=>{if(!state.source.trim()){go('source');return}if(!hasCloud())return;if(['poem','ad','story','debate','shila'].includes(state.genre)&&!confirm('تنبيه قبل التوليد: «'+genreName(state.genre)+'» محتوى إنشائي/ترفيهي. في وضع «من المصدر» يلتزم Gemini بنصك دون حشو أو إضافات، وفي التأليف الإبداعي قد يضيف صياغات من عنده. الإنتاج الصوتي إلقاء كلامي فقط، بلا غناء أو موسيقى. متابعة التوليد عبر Gemini؟'))return;if(state.draft.trim()&&!confirm('سيحل النص الجديد محل المسودة الحالية. متابعة؟'))return;if(!state.title.trim())state.title=splitSentences(state.source)[0]?.slice(0,72)||'حلقة جديدة';const snapshot={...state};runCloud('ai-draft-status','جارٍ تأليف الحلقة عبر Gemini…',(key,signal)=>gemini.writeEpisode(snapshot,key,signal),result=>{state.draft=result;sync();persist();status('ai-draft-status','تم تأليف الحلقة.','ok');go('editor');status('edit-status','تم إنشاء مسودة Gemini. راجعها قبل إنتاج الصوت.','ok')})});
 function refreshAiAudio(){const duo=state.format==='duo'||gemini?.parseTurns(state.draft).some(t=>t.speaker===2);$('cloud-voice2-wrap').hidden=!duo;const documentary=state.genre==='documentary';document.querySelector('label[for=cloud-voice1]').textContent=documentary?(duo?'صوت الراوي الأول':'صوت الراوي'):(duo?'صوت السائل · المقدّم 1':'صوت المقدّم الأول');document.querySelector('label[for=cloud-voice2]').textContent=documentary?'صوت الراوي الثاني':'صوت الشارح · المقدّم 2';$('production-heading').textContent='إنتاج '+genreName(state.genre);$('cloud-studio-mode').textContent=duo?'صوتان طبيعيان · MP3 / WAV':'صوت طبيعي · MP3 / WAV';const visible=!!aiAudio&&aiAudioScript===state.draft;$('ai-audio-result').hidden=!visible;if(visible){status('ai-audio-status','الحلقة الصوتية جاهزة، نزّلها للحفاظ عليها.','ok')}else if(aiAudio){status('ai-audio-status','غيّرت نص الحلقة. ولّد الصوت مجددًا ليطابق المسودة الحالية.')}else status('ai-audio-status','')}
@@ -268,7 +296,7 @@ $('download-ai-mp3').addEventListener('click',()=>{
  if(mp3Cache&&mp3Source===source){download(mp3Cache,name);return}
  const fail=()=>{if(mp3Worker)mp3Worker.terminate();mp3Worker=null;clearTimeout(mp3Timer);mp3Timer=null;button.disabled=false;button.textContent='تنزيل MP3';status('mp3-status','تعذر تحويل الصوت إلى MP3 على هذا الجهاز. حاول مرة أخرى أو نزّل WAV.','error')};
  try{
-  mp3Worker=new Worker('./mp3-worker.js?v=20.7');const job=mp3Worker;
+  mp3Worker=new Worker('./mp3-worker.js?v=20.8');const job=mp3Worker;
   button.disabled=true;button.textContent='جارٍ التحويل…';status('mp3-status','يتم ضغط الصوت محليًا دون استهلاك حصة Gemini.');
   mp3Timer=setTimeout(()=>{if(mp3Worker===job)fail()},300000);
   job.onerror=()=>{if(mp3Worker===job)fail()};
@@ -396,5 +424,6 @@ $('test-cloud')?.addEventListener('click',async()=>{
  try{await gemini.testKey(key);status('cloud-status','المفتاح صالح ويعمل. اضغط «حفظ المفتاح» للمتابعة.','ok')}catch(e){status('cloud-status',e.message,'error')}
 });
 sync();renderLists();go(location.hash.slice(1)||'home',true);
-if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offline-state').textContent='جاهز دون إنترنت · V20.7'}).catch(()=>{$('offline-state').textContent='التخزين دون إنترنت غير متاح · V20.7'})}
+if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offline-state').textContent='جاهز دون إنترنت · V20.8'}).catch(()=>{$('offline-state').textContent='التخزين دون إنترنت غير متاح · V20.8'})}
 })();
+
